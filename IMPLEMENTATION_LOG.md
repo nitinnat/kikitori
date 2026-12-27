@@ -2,7 +2,7 @@
 
 ## State (2026-12-27)
 
-The speech-recognition benchmark (`bakeoff/`) and the system-audio capture crate for macOS (`crates/capture`).
+The speech-recognition benchmark (`bakeoff/`), the system-audio capture crate for macOS (`crates/capture`) and an overlay window prototype (`app/`). Nothing connects them yet.
 
 ## Decisions
 
@@ -68,10 +68,23 @@ Reading the table:
 - **Idle:** macOS delivers nothing until some app starts playing. Delivery continued through 4 s of silence between two sounds.
 - **Unverified:** DRM-protected playback (steps are on issue #4), changing the output device during capture (issue #7), Bluetooth and multichannel devices, a packaged app with its own `NSAudioCaptureUsageDescription`.
 
+## Overlay prototype
+
+`app/`: Tauri 2.13 with a static page (`app/ui`, no bundler). Run with `cargo run` in `app/src-tauri`; quit with `pkill -x overlay` (no Dock icon, no menu). It shows one hard-coded caption from a list of `{surface, reading, roman}` tokens.
+
+Checked on macOS 26.4 (M5 Pro, built-in display):
+
+- No native code is needed. The window options in `tauri.conf.json` (transparent, undecorated, always on top, visible on all workspaces, not focusable) plus `set_ignore_cursor_events(true)` are enough, on one condition: the accessory activation policy must be set before the app launches (`build()`, `set_activation_policy`, then `run()`). Set inside `setup`, the Dock icon still goes away but the window stays off other apps' full-screen Spaces, and raising the window level or setting `fullScreenAuxiliary` natively did not change that. An NSPanel was not needed.
+- With that, the window server lists the overlay on screen and in front of a normal window, a native full-screen window of another app, and a full-screen Chrome window. A mouse-down at the caption resolves to the window underneath (`NSWindow.windowNumber(at:belowWindowWithWindowNumber:)`); with cursor events not ignored it resolves to the overlay.
+- The window is non-opaque with a clear background and the webview does not draw one. The page was rendered in headless Chrome to check ruby and romaji layout.
+- All of this is window-server state, not pixels: the session had no Screen Recording or Accessibility permission, so there is no screenshot and no real click was sent.
+- `macOSPrivateApi` and the `macos-private-api` feature are not needed for transparency since Tauri 2.12.1.
+- `Cargo.lock` holds `cargo-platform` at 0.3.3 because 0.3.5 needs Rust 1.97 and the machine has 1.94.
+
 ## Not tested
 
 - Continuous anime audio, where the voice detector has to find the line boundaries itself, and more than one show.
 - Stability of partial text.
 - GPU providers, Windows and Linux.
 - Whether a macOS audio tap receives sound from DRM-protected playback.
-- Overlay behaviour above full-screen video.
+- The overlay seen by eye or screenshot, above full-screen Safari and VLC, above playing video (including DRM video), on a second display, and on Windows and Linux.
