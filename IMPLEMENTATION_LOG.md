@@ -36,9 +36,29 @@ Reading the table:
 - Error rates are inflated by spelling differences that are not mistakes (一 against 1), which penalises the streaming models more.
 - sensevoice's model licence is custom, nemotron's is OpenMDW-1.1; neither was reviewed. TinyASR zapformer was dropped (GPL-3.0, and its output repeated tokens with the offline transducer loader).
 
+### Anime audio
+
+`make_clips.py` cuts an episode into one clip per subtitle line, after shifting the subtitle file to fit the audio (the shift is found by sliding subtitle timings against detected speech). Test set: Dr. STONE episode 1, 304 lines, 988 s, with music and effects, checked against a Japanese closed-caption file from Jimaku. The clips are local only.
+
+| Engine | Character errors | Final text after speech ends (median / p90) | Compute per second of audio | Clips with no output |
+|---|---|---|---|---|
+| parakeet-ja | 20.0% | 0.33 / 0.38 s | 0.11 s | 0 |
+| haas-ja | 20.7% | 0.33 / 0.39 s | 0.13 s | 0 |
+| sensevoice | 28.5% | -0.13 / 0.33 s | 0.06 s | 0 |
+| zipformer-multi | 32.0% | 0.26 / 0.87 s | 0.05 s | 1 |
+| nemotron-320 | 33.4% | 0.24 / 0.58 s | 0.11 s | 55 |
+| nemotron-560 | 33.6% | 0.30 / 0.73 s | 0.08 s | 61 |
+| nemotron-160 | 34.3% | 0.19 / 0.50 s | 0.20 s | 59 |
+| moonshine-base-ja | 39.5% | -0.10 / 0.33 s | 0.05 s | 0 |
+
+- Same ranking as read speech: parakeet-ja and haas-ja lead, and a line is final about a third of a second after it ends.
+- One in five characters differs from the captions. A visible share is character names written in kana (千空 as センク) and spelling variants (すげえ as すげー), which give the same romaji; the rate of errors that change the romaji was not measured.
+- The streaming nemotron models returned nothing for about a fifth of these short clips. Not investigated.
+- Clip boundaries come from the subtitle file, so this does not test finding line boundaries in continuous audio.
+
 ## Not tested
 
-- Real anime audio (music, effects, shouting, short lines). Needs clips with Japanese reference text in `bakeoff/data/anime` (`*.wav` plus `*.txt`), run with `--clips`.
+- Continuous anime audio, where the voice detector has to find the line boundaries itself, and more than one show.
 - Stability of partial text.
 - GPU providers, Windows and Linux.
 - Whether a macOS audio tap receives sound from DRM-protected playback.
