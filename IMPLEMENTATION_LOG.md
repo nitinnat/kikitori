@@ -2,7 +2,7 @@
 
 ## State (2026-12-27)
 
-Only the speech-recognition benchmark exists (`bakeoff/`). No app code yet.
+The speech-recognition benchmark (`bakeoff/`) and the system-audio capture crate for macOS (`crates/capture`).
 
 ## Decisions
 
@@ -55,6 +55,18 @@ Reading the table:
 - One in five characters differs from the captions. A visible share is character names written in kana (千空 as センク) and spelling variants (すげえ as すげー), which give the same romaji; the rate of errors that change the romaji was not measured.
 - The streaming nemotron models returned nothing for about a fifth of these short clips. Not investigated.
 - Clip boundaries come from the subtitle file, so this does not test finding line boundaries in continuous audio.
+
+## Capture
+
+`crates/capture` (standalone crate, not yet in a workspace): `Capture::start(callback)` delivers all system output as 16 kHz mono f32 chunks; dropping it or calling `stop` ends capture. One module per OS behind that interface; only `macos.rs` exists.
+
+- **Approach:** `cpal` 0.18. An input stream opened on the default output device makes cpal create a Core Audio process tap (all processes, unmuted, private) inside a private aggregate device, which is what Apple's "Capturing system audio with Core Audio taps" describes. Doing it directly with `objc2-core-audio` would be about 250 lines of unsafe code and remove only one dependency, since cpal is built on the same objc2 crates. cpal does the same for WASAPI loopback, so the Windows module may be this one again; untested.
+- **Resampling:** a windowed-sinc low-pass in `resample.rs` (about 40 lines, no dependency) instead of `rubato`, which brings 15 crates. Tests cover 44.1, 48 and 96 kHz input.
+- **Verified on macOS 26.4, M5 Pro, built-in speakers:** `cargo run --example levels -- 7 out.wav` while `say` and `afplay` ran. Levels were non-zero, and the WAV matched a reference rendering of the same `say` phrase with a normalised correlation of 1.000 and gain 1.00, so the tap is taken before the volume control.
+- **Latency:** chunks of 512 frames at 48 kHz (171 samples, 10.7 ms) arrive every 10.7 ms, longest gap 11.4 ms. The resampler adds 0.7 ms. Starting takes about 90 ms. Time from an app producing a sample to the callback was not measured.
+- **Permission:** "System Audio Recording Only" under Privacy & Security > Screen & System Audio Recording, granted to the app that launched the process (the terminal, for a command-line binary). The first `start` blocks until the prompt is answered. The silent-zeros case after a refusal was not reproduced.
+- **Idle:** macOS delivers nothing until some app starts playing. Delivery continued through 4 s of silence between two sounds.
+- **Unverified:** DRM-protected playback (steps are on issue #4), changing the output device during capture (issue #7), Bluetooth and multichannel devices, a packaged app with its own `NSAudioCaptureUsageDescription`.
 
 ## Not tested
 
