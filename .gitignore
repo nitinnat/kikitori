@@ -1,0 +1,9 @@
+bakeoff/models/
+bakeoff/data/
+bakeoff/results/
+.venv/
+__pycache__/
+target/
+node_modules/
+.DS_Store
+bakeoff/*.log
