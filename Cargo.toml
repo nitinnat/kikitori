@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["app/src-tauri"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
