@@ -8,7 +8,9 @@ The speech-recognition benchmark (`bakeoff/`), the system-audio capture crate fo
 
 - **Shape:** desktop app for macOS, Windows and Linux that captures system audio and draws a click-through overlay. Planned stack: Tauri (Rust core, web overlay). Phones are out of scope: iOS does not allow capturing another app's audio.
 - **Speech runtime:** sherpa-onnx (Apache-2.0). It runs on all three systems, has Rust bindings, and ships every model tested below.
-- **Languages:** Japanese first. A language is a pack (manifest, speech model, analyser); the core must not assume Japanese.
+- **Text source:** speech recognition only. The app produces script, readings, romanization and translation from the audio and never depends on a subtitle track (the user's decision; an earlier plan used Japanese subtitle files when available).
+- **Speech engine:** parakeet-ja, an offline model decoded again every 0.3 s behind a voice detector, showing only text that two consecutive decodes agree on. Model licence CC-BY-4.0, so the app must credit it.
+- **Languages:** Japanese first. A language is a pack (manifest, speech model, analyser, translation model); the core must not assume Japanese.
 - **Workflow:** one pull request per piece of work, merged without review. Test agents file GitHub issues.
 
 ## Benchmark
@@ -56,6 +58,23 @@ Reading the table:
 - The streaming nemotron models returned nothing for about a fifth of these short clips. Not investigated.
 - Clip boundaries come from the subtitle file, so this does not test finding line boundaries in continuous audio.
 
+### Partial-text stability
+
+Same anime clips. "Rewritten" is the number of characters that were on screen and then replaced, per character of the final line. "Agreed" shows only the prefix two consecutive decodes have in common, and the whole line once it ends.
+
+| Engine | Rewritten, every decode shown | Rewritten, agreed | First text, agreed |
+|---|---|---|---|
+| parakeet-ja | 1.16 | 0.24 | 0.93 s |
+| haas-ja | 1.78 | 0.39 | 0.93 s |
+| sensevoice | 0.93 | 0.18 | 0.61 s |
+| nemotron-320 | 0.00 | 0.00 | 0.97 s |
+| zipformer-multi | 0.00 | 0.00 | 0.73 s |
+
+- Showing every decode flickers badly: more characters are replaced than the line contains.
+- Agreement cuts that by about four fifths and moves first text from 0.3 s to 0.9 s, the same as the streaming models. The end of the line is unaffected.
+- parakeet-ja is as accurate as haas-ja and steadier, so it is the engine to build on.
+- Timings in this run were taken while a build was running on the same machine.
+
 ## Capture
 
 `crates/capture` (standalone crate, not yet in a workspace): `Capture::start(callback)` delivers all system output as 16 kHz mono f32 chunks; dropping it or calling `stop` ends capture. One module per OS behind that interface; only `macos.rs` exists.
@@ -84,7 +103,6 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 ## Not tested
 
 - Continuous anime audio, where the voice detector has to find the line boundaries itself, and more than one show.
-- Stability of partial text.
 - GPU providers, Windows and Linux.
 - Whether a macOS audio tap receives sound from DRM-protected playback.
 - The overlay seen by eye or screenshot, above full-screen Safari and VLC, above playing video (including DRM video), on a second display, and on Windows and Linux.

@@ -75,7 +75,7 @@ def normalise(text):
 
 
 def run_online(rec, language, audio):
-    """Returns [(clock, text)] for every change of the displayed text."""
+    """Returns [(clock, text)] for every decode."""
     stream = rec.create_stream()
     if language:
         stream.set_option("language", language)
@@ -91,8 +91,7 @@ def run_online(rec, language, audio):
         dt = time.perf_counter() - t
         clock += dt
         compute += dt
-        if text and (not events or events[-1][1] != text):
-            events.append((clock, text))
+        events.append((clock, text))
     return events, compute
 
 
@@ -115,9 +114,43 @@ def run_offline(rec, audio, start, end):
         dt = time.perf_counter() - t
         clock += dt
         compute += dt
-        if text and (not events or events[-1][1] != text):
-            events.append((clock, text))
+        events.append((clock, text))
     return events, compute
+
+
+def common_prefix(a, b):
+    n = 0
+    while n < min(len(a), len(b)) and a[n] == b[n]:
+        n += 1
+    return n
+
+
+def shown_raw(decodes):
+    """Display every decode as it arrives."""
+    return changes(decodes)
+
+
+def shown_agreed(decodes):
+    """Display only the part two consecutive decodes agree on; the last decode is shown whole."""
+    out, previous = [], ""
+    for i, (clock, text) in enumerate(decodes):
+        last = i == len(decodes) - 1
+        out.append((clock, text if last else text[: common_prefix(previous, text)]))
+        previous = text
+    return changes(out)
+
+
+def changes(events):
+    out = []
+    for clock, text in events:
+        if text and (not out or out[-1][1] != text):
+            out.append((clock, text))
+    return out
+
+
+def rewritten(events):
+    """Characters that were on screen and then replaced."""
+    return sum(len(a) - common_prefix(a, b) for (_, a), (_, b) in zip(events, events[1:]))
 
 
 def speech_bounds(audio):
@@ -179,15 +212,22 @@ def main():
     for name in args.engines:
         kind, rec, language = ENGINES[name]()
         refs, hyps, first, final, compute = [], [], [], [], 0.0
+        agreed_first, churn, agreed_churn, shown_chars = [], 0, 0, 0
         for audio, ref in audios:
             start, end = speech_bounds(audio)
-            events, dt = run_online(rec, language, audio) if kind == "online" else run_offline(rec, audio, start, end)
+            decodes, dt = run_online(rec, language, audio) if kind == "online" else run_offline(rec, audio, start, end)
             compute += dt
+            events, agreed = shown_raw(decodes), shown_agreed(decodes)
+            churn += rewritten(events)
+            agreed_churn += rewritten(agreed)
             hyp = events[-1][1] if events else ""
             refs.append(normalise(ref))
             hyps.append(normalise(hyp))
             if events:
                 first.append(events[0][0] - start)
+                if agreed:
+                    agreed_first.append(agreed[0][0] - start)
+                shown_chars += len(events[-1][1])
                 final.append(events[-1][0] - end)
             if len(refs) <= args.show:
                 print(f"  ref: {ref}\n  hyp: {hyp}\n")
@@ -198,12 +238,17 @@ def main():
             "final_text_s": float(np.median(final)),
             "final_text_p90_s": float(np.percentile(final, 90)),
             "compute_per_audio_s": compute / total_audio,
+            "rewritten_per_final_char": churn / shown_chars,
+            "agreed_rewritten_per_final_char": agreed_churn / shown_chars,
+            "agreed_first_text_s": float(np.median(agreed_first)),
             "empty": len(audios) - len(first),
         }
         r = results[name]
         print(f"{name:18} {kind:8} CER {r['cer']:6.1%}  first text {r['first_text_s']:5.2f}s  "
               f"final text {r['final_text_s']:+5.2f}s (p90 {r['final_text_p90_s']:+5.2f}s)  "
-              f"compute/audio {r['compute_per_audio_s']:.2f}  empty {r['empty']}", flush=True)
+              f"compute/audio {r['compute_per_audio_s']:.2f}  empty {r['empty']}\n"
+              f"{'':18} rewritten per final char: {r['rewritten_per_final_char']:.2f} raw, "
+              f"{r['agreed_rewritten_per_final_char']:.2f} agreed (first text {r['agreed_first_text_s']:.2f}s)", flush=True)
 
     out = HERE / "results"
     out.mkdir(exist_ok=True)
