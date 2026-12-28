@@ -21,8 +21,6 @@ https://github.com/user-attachments/assets/554fb745-9c08-4736-8731-fc01913d2343
   <a href="#how-well-it-works">How well it works</a>
 </p>
 
-The video in the demo is "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. Its own burned-in subtitles are the creator's; the dark box below the video is Kikitori.
-
 ## Install
 
 **Mac or Linux:** open Terminal, paste this line and press Enter.
@@ -148,3 +146,5 @@ All of it runs on your computer. To build it from source, see [docs/install.md](
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE). The speech, dictionary and translation models are downloaded separately and carry their own licences, which the app lists in its Languages window.
+
+The demo plays "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. The subtitles inside that video are its creator's; the dark box below it is Kikitori.
