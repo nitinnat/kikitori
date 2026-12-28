@@ -1,39 +1,113 @@
 // A finished line stays up this long unless the next one replaces it.
 const LINGER_MS = 4000;
+// Text shrinks down to this fraction of the chosen size before it would leave the window.
+const MIN_FIT = 0.5;
 
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
 const caption = document.getElementById("caption");
-const text = document.getElementById("text");
-const roman = document.getElementById("roman");
+const lines = document.getElementById("lines");
 const translation = document.getElementById("translation");
+const problem = document.getElementById("problem");
+let view = {};
+let current = null;
 let hide;
-let shown = -1;
 
-function render({ lang, line, tokens, translation: meaning, is_final }) {
-  // A translation that arrives after the next line has started is not shown.
-  if (line < shown) return;
-  shown = line;
-  clearTimeout(hide);
-  text.lang = lang;
-  text.replaceChildren();
-  roman.replaceChildren();
-  for (const { surface, reading, roman: r } of tokens) {
-    const ruby = document.createElement("ruby");
-    ruby.append(surface);
-    if (reading) {
-      const rt = document.createElement("rt");
-      rt.textContent = reading;
-      ruby.append(rt);
-    }
-    text.append(ruby);
-    if (r) {
-      const span = document.createElement("span");
-      span.textContent = r;
-      roman.append(span);
-    }
+function render(next) {
+  if (current && next.line < current.line) return;
+  // An empty caption clears only a partial of the same line, so the last line stays up
+  // until the next one has text.
+  if (next.tokens.length === 0) {
+    if (current?.line === next.line) clear();
+    return;
   }
-  translation.textContent = meaning ?? "";
-  caption.hidden = tokens.length === 0;
-  if (is_final) hide = setTimeout(() => (caption.hidden = true), LINGER_MS);
+  current = next;
+  clearTimeout(hide);
+  if (next.is_final) hide = setTimeout(clear, LINGER_MS);
+  draw();
 }
 
-window.__TAURI__.event.listen("caption", (event) => render(event.payload));
+function clear() {
+  current = null;
+  draw();
+}
+
+function draw() {
+  caption.hidden = !current || !view.captions;
+  if (caption.hidden) return;
+  translation.textContent = current.translation ?? "";
+  // The caption grows upwards from the bottom, so it is too big once its top is cut off.
+  let fit = 1;
+  do {
+    document.body.style.setProperty("--fit", fit);
+    layout(current);
+    fit -= 0.05;
+  } while (caption.getBoundingClientRect().top < 0 && fit >= MIN_FIT);
+}
+
+// Script rows, each followed by the romanization of its own tokens.
+function layout({ lang, tokens }) {
+  const script = document.createElement("div");
+  script.className = "script";
+  script.lang = lang;
+  const rubies = tokens.map(ruby);
+  script.append(...rubies);
+  lines.replaceChildren(script);
+  if (!view.roman) return;
+
+  const rows = [];
+  let top;
+  tokens.forEach((token, i) => {
+    const y = rubies[i].offsetTop;
+    if (y !== top) rows.push([]);
+    top = y;
+    rows.at(-1).push(i);
+  });
+  lines.replaceChildren(
+    ...rows.flatMap((row) => {
+      const script = document.createElement("div");
+      script.className = "script";
+      script.lang = lang;
+      script.append(...row.map((i) => rubies[i]));
+      const roman = document.createElement("div");
+      roman.className = "roman";
+      for (const i of row) {
+        if (!tokens[i].roman) continue;
+        const span = document.createElement("span");
+        span.textContent = tokens[i].roman;
+        roman.append(span);
+      }
+      return [script, roman];
+    }),
+  );
+}
+
+function setView(next) {
+  view = next;
+  if (!view.captions) current = null;
+  const body = document.body.classList;
+  body.toggle("no-readings", !view.readings);
+  body.toggle("no-translation", !view.translation);
+  body.toggle("moving", view.moving);
+  document.body.style.setProperty("--scale", view.scale);
+  draw();
+}
+
+function setProblem(text) {
+  problem.textContent = text ?? "";
+  problem.hidden = !text;
+}
+
+document.addEventListener("mousedown", (e) => {
+  if (view.moving && e.button === 0 && e.target.tagName !== "BUTTON") {
+    window.__TAURI__.window.getCurrentWindow().startDragging();
+  }
+});
+document.getElementById("done").onclick = () => invoke("menu", { id: "move" });
+addEventListener("resize", draw);
+
+listen("caption", (event) => render(event.payload));
+listen("view", (event) => setView(event.payload));
+listen("problem", (event) => setProblem(event.payload));
+invoke("get_view").then(setView);
+invoke("problem").then(setProblem);
