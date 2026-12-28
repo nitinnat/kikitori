@@ -36,10 +36,12 @@ const EARLY_TRANSLATION: usize = 5;
 const SILENT: usize = 5 * SAMPLE_RATE;
 
 #[cfg(target_os = "macos")]
-const NO_SOUND: &str = "No sound is coming through. Allow system audio recording for this app \
-    in System Settings > Privacy & Security > Screen & System Audio Recording, then restart it.";
+const NO_SOUND: &str = "Nothing has been heard yet. If something is playing, allow system audio \
+    recording for this app in System Settings > Privacy & Security > Screen & System Audio \
+    Recording, then restart it.";
 #[cfg(not(target_os = "macos"))]
-const NO_SOUND: &str = "No sound is coming through. Check that this app may record system audio.";
+const NO_SOUND: &str =
+    "Nothing has been heard yet. If something is playing, check that this app may record system audio.";
 
 /// Where the running pack comes from.
 #[derive(Clone)]
@@ -278,6 +280,11 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
     let control = app.state::<Control>();
     let (tx, rx) = mpsc::channel();
     let mut capture = None;
+    // A player that is paused or muted also sends zeros, so the warning is only for a
+    // version of the app that has never heard anything: the file names the last one that has.
+    let version = app.package_info().version.to_string();
+    let heard = app.path().app_config_dir()?.join("heard");
+    let mut works = std::fs::read_to_string(&heard).is_ok_and(|v| v == version);
     // Zeros received since capture started, until the first sound.
     let mut zeros = Some(0);
     // Characters of the line in progress when its translation was last asked for.
@@ -317,6 +324,12 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
             if samples.iter().any(|&s| s != 0.0) {
                 zeros = None;
                 report(app, None);
+                if !works {
+                    works = true;
+                    let _ = std::fs::write(&heard, &version);
+                }
+            } else if works {
+                zeros = None;
             } else if n + samples.len() > SILENT {
                 report(app, Some(NO_SOUND.into()));
             } else {
