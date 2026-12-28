@@ -14,6 +14,7 @@ use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, Wry,
 };
+use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 use types::Caption;
 
@@ -108,6 +109,15 @@ fn choose(app: &AppHandle, id: &str) {
                 drop(s);
                 if let Err(e) = open(app, id) {
                     eprintln!("{id}: {e}");
+                }
+                return;
+            }
+            "copy" => {
+                drop(s);
+                if let Some(text) = pipeline::last_line(app) {
+                    if let Err(e) = app.clipboard().write_text(text) {
+                        eprintln!("copy: {e}");
+                    }
                 }
                 return;
             }
@@ -302,6 +312,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, Items)> {
         &PredefinedMenuItem::separator(app)?,
         &items.moving,
         &MenuItem::with_id(app, "history", "History", true, None::<&str>)?,
+        &MenuItem::with_id(app, "copy", "Copy last line", true, None::<&str>)?,
         &PredefinedMenuItem::separator(app)?,
         &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
     ])?;
@@ -315,6 +326,7 @@ fn main() {
 
     #[allow(unused_mut)]
     let mut app = tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_shortcut(SHORTCUT)
