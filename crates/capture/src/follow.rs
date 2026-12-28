@@ -60,7 +60,9 @@ pub fn start(on_chunk: impl FnMut(&[f32]) + Send + 'static) -> Result<Stream, Er
                 .ok();
         }
     });
-    started.recv().expect("capture thread ended before starting")?;
+    started
+        .recv()
+        .expect("capture thread ended before starting")?;
     Ok(Stream {
         stop,
         thread: Some(thread),
