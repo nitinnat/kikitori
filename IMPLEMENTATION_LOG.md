@@ -2,22 +2,22 @@
 
 ## State (2026-12-27)
 
-The pipeline runs end to end on macOS: system audio, speech recognition, Japanese analysis, overlay. Played 30 s of anime through the speakers and the app produced the Japanese lines with readings and romaji. Translation is not wired in yet (issue #11).
+The pipeline runs end to end on macOS: system audio, speech recognition, Japanese analysis, translation, overlay. Played 30 s of anime through the speakers and the app showed the Japanese lines with readings, romaji and an English translation.
 
-Run it:
+Run it (building llama.cpp needs `cmake`; without a global install, `uv run --no-project --with cmake -- cargo ...` puts one on PATH for the build):
 
 ```sh
 cd app/src-tauri
-cargo run --release -- /path/to/ja.json
+uv run --no-project --with cmake -- cargo run --release -- /path/to/ja.json
 ```
 
-`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`. Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line and its romaji to stdout. Quit with `pkill -x overlay`.
+`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`, and optionally `translation` (`translate::Config`: `model`, `prompt`, `max_tokens`, `stop`). Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number. Quit with `pkill -x overlay`.
 
 Open problems, most important first:
 
 - Fast dialogue merges into one long line, which is too long for the overlay and slows decoding (issue #17).
 - Character names not in the dictionary get wrong readings (issue #14).
-- No translation yet (issue #11).
+- Rikai drops characters missing from its vocabulary (the name 杠), and long merged lines take up to 0.9 s to translate.
 - Packs are hand-written manifests; nothing downloads models.
 - Nothing has been built or run on Windows or Linux (issue #19).
 
@@ -122,6 +122,17 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 `crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. A line ends after 0.15 s of silence, can end at a 0.1 s pause once it is 3 s long, and is split at 15 s. Those two values were chosen on the first 400 s of the Dr. STONE episode (92 captions): with 0.3 s and 5 s the recognizer produced 65 lines, 11 of them over 25 characters and the longest 50; with 0.15 s and 3 s it produced 82 lines, 3 over 25 characters and the longest 39, at 23.1% character errors against 22.2%. Going to 2 s raised errors to 24.2% for little gain. Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
 
 On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 matched one caption, 78 merged two to six captions, 43 captions got no line (mostly gasps and effects, some speech under music), and the ending song came out as 13 garbled lines. Final text arrived a median 0.59 s after speech ended, measured while other builds were running.
+
+## Translation
+
+`crates/translate`: `Llama` runs a GGUF model through llama.cpp, greedy, with the model path, prompt (special tokens written out, `{line}` for the line), `max_tokens` and `stop` strings from the pack. The pack uses Rikai 3.3B alpha (MIT, Q4_K_M), no context, prompt `<|user|>Translate the following Japanese text into English.\n\n{line}</s><|assistant|>`, 96 tokens, as in the benchmark (#23).
+
+- **Binding:** `llama-cpp-2` (MIT or Apache-2.0), the maintained one; it builds llama.cpp from source with cmake on all three systems and uses Metal on macOS by default. No maintained binding ships prebuilt libraries. Default features are off (no OpenMP, no libcommon).
+- **App:** a finished line is shown at once and sent to a translation thread; the caption is sent again with `translation` filled. `Caption.line` numbers lines so the page ignores a translation for a line it has moved past. If lines finish faster than they translate, only the newest waiting one is translated.
+- **Context reuse:** the llama.cpp context is kept between lines (`self_cell`), which saves about 20 ms a line.
+- **Rikai's tokenizer** turns "\n" into `<unk>`; when a model's tokenizer does that, the prompt is split at newlines and the vocabulary's newline token put back.
+- **Measured (M5 Pro, Metal):** `cargo run --release -p translate --example lines -- rikai.json < lines.txt` on 8 lines: median 177 ms a line (113 to 289 ms), load 0.19 s from a warm cache. The very first load on this machine took 10.2 s, compiling Metal shaders; macOS caches them afterwards. In the app, 30 s of Dr. STONE: translations arrived 0.05 to 0.41 s after the line was final, 0.85 s for a merged 70-character line. Screenshot showed all three rows.
+- **Not tested:** Windows and Linux builds, CPU-only speed, PLaMo (its GGUF uses a `plamo3` tokenizer this llama.cpp does not know, #25). LFM2-350M also loaded and translated with its own prompt, so the crate is not tied to Rikai.
 
 ## Japanese analyser
 

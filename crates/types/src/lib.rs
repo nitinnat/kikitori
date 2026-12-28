@@ -30,7 +30,11 @@ pub enum Transcript {
 pub struct Caption {
     /// BCP 47 tag of the spoken language.
     pub lang: String,
+    /// Counts lines from 0. A line's partial captions, its final one and the final one sent
+    /// again with its translation share it.
+    pub line: u64,
     pub tokens: Vec<Token>,
+    /// Arrives after the line is final, in a second caption for the same line.
     pub translation: Option<String>,
     pub is_final: bool,
 }
@@ -42,5 +46,9 @@ pub trait Analyzer: Send {
 
 /// Translates a finished line. `context` holds the lines before it, oldest first.
 pub trait Translator: Send {
-    fn translate(&self, line: &str, context: &[String]) -> String;
+    fn translate(
+        &mut self,
+        line: &str,
+        context: &[String],
+    ) -> Result<String, Box<dyn std::error::Error>>;
 }
