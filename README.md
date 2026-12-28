@@ -83,7 +83,7 @@ Japanese is the first language. The name is a working title.
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/history.jpg" alt="The History window listing recent lines with readings, romaji and translations">
-      <strong>History.</strong> The last 200 lines, with readings, romaji and translations, for the sentence that went by too fast. Kept in memory only.
+      <strong>History.</strong> The last 200 lines, with readings, romaji and translations, for the sentence that went by too fast. Pause the video and the last line stays on screen; "Copy last line" puts it on the clipboard. Kept in memory only.
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/languages.jpg" alt="The Languages window downloading the Japanese pack with a progress bar">
