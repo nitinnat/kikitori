@@ -38,9 +38,13 @@ Open problems, most important first:
 - **Text source:** speech recognition only. The app produces script, readings, romanization and translation from the audio and never depends on a subtitle track (the user's decision; an earlier plan used Japanese subtitle files when available).
 - **Speech engine:** parakeet-ja, an offline model decoded again every 0.3 s behind a voice detector, showing only text that two consecutive decodes agree on. Model licence CC-BY-4.0, so the app must credit it.
 - **Languages:** Japanese first. A language is a pack (manifest, speech model, analyser, translation model); the core must not assume Japanese.
+- **Pipeline:** capture (one small module per OS, 16 kHz mono) → local speech recognition, the only source of text → analysis into tokens with a reading, a romanization and a dictionary form → local translation, while the line is in progress and again when it ends → an always-on-top, click-through overlay. A language pack is a catalogue entry naming its speech model, analyser and translation model, downloaded on demand.
+- **README:** written for users. Measurements, hardware, issue numbers and design notes belong here or in `docs/`.
 - **Workflow:** one pull request per piece of work, merged without review. Test agents file GitHub issues.
 
 ## Benchmark
+
+Run it with `cd bakeoff && uv sync && uv run python bakeoff.py --n 40`. The models and test audio are not in the repository; `bakeoff.py` expects them under `bakeoff/models` and `bakeoff/data`.
 
 `bakeoff/bakeoff.py`, 40 FLEURS Japanese test utterances (537 s, read speech, 6-28 s each), M5 Pro, CPU only, 4 threads, int8 models. Audio is fed in 100 ms chunks against a virtual clock.
 

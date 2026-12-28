@@ -2,27 +2,26 @@
 
 <h1 align="center">Kikitori</h1>
 
-<p align="center"><strong>Live captions for language learners, made from the sound your computer is playing: the original script with readings, how to say it, and what it means. Everything runs on your own machine.</strong></p>
+<p align="center"><strong>Live captions for learning a language from whatever your computer is playing: every line in its own script, with how to read it, how to say it in Latin letters, and what it means. No subtitles needed, and it runs offline on your own computer.</strong></p>
+
+<p align="center">Japanese is available today, with furigana, romaji and English.</p>
 
 <p align="center">
-  <a href="https://github.com/nitinnat/kikitori/actions/workflows/ci.yml"><img src="https://github.com/nitinnat/kikitori/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/nitinnat/kikitori/releases/latest"><img src="https://img.shields.io/github/v/release/nitinnat/kikitori" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey" alt="macOS, Windows, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-blue" alt="Licence: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/Rust-2024-DEA584?logo=rust&logoColor=white" alt="Rust 2024">
-  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2">
 </p>
 
-https://github.com/user-attachments/assets/554fb745-9c08-4736-8731-fc01913d2343
+https://github.com/user-attachments/assets/986fd884-c5a3-461a-b6a2-51c32d8e6b7f
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="#what-it-is">What it is</a> ·
+  <a href="#why-not-just-turn-on-subtitles">Why not just subtitles?</a> ·
   <a href="#features">Features</a> ·
-  <a href="#how-well-it-works">How well it works</a> ·
-  <a href="#built-with">Built with</a> ·
-  <a href="#reference">Reference</a>
+  <a href="#using-it">Using it</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#how-well-it-works">How well it works</a>
 </p>
-
-The video in the demo is "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. Its own burned-in subtitles are the creator's; the dark box below the video is Kikitori.
 
 ## Install
 
@@ -38,117 +37,116 @@ curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install
 irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1 | iex
 ```
 
-It installs for you alone, with no administrator password, and opens the app. On first run the app offers to download a language: Japanese to English is the only one so far, a 2.6 GB download. macOS asks you to allow it to record system audio.
+It installs for you alone, with no administrator password, and opens the app. On first run the app offers to download a language. Japanese (with English translations) is the one available so far: a 2.6 GB download that takes 3.0 GB on disk. After that it needs no internet connection.
 
-- **Update it** by running the same line again. Your settings and language packs stay.
-- **Remove it:** `curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install.sh | sh -s -- --uninstall`, or on Windows `& ([scriptblock]::Create((irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1))) -Uninstall`. Language packs are kept; add `--delete-data` or `-DeleteData` to remove them too.
+Runs on macOS 14.2 or later (Apple silicon or Intel), 64-bit Windows, and 64-bit Linux with PulseAudio or PipeWire. The Mac version is the one in real use; the Windows and Linux versions are new and have not been tried on a real machine yet. The app is not signed with a paid Apple or Microsoft certificate; [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download a file from the [releases page](https://github.com/nitinnat/kikitori/releases/latest) instead.
 
-The app isn't signed with a paid Apple or Microsoft certificate. [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download the file in a browser instead.
+## Why not just turn on subtitles?
 
-Only macOS (Apple silicon, macOS 14.2 or later) has been run by a person. The Windows and Linux builds pass CI, but their system-audio capture has not been tried on real machines ([#42](https://github.com/nitinnat/kikitori/issues/42)).
+Subtitles are made for watching: they give you the meaning in your own language, or the original text with no help reading it. Kikitori is made for learning to read and say the language while you watch.
 
-## What it is
+| | A video's own subtitles | Kikitori |
+|---|---|---|
+| What you see | Usually one track at a time: the original language or a translation | The line as it is written, the reading above the hard characters, the romanization, and the translation, together for the same line |
+| Where it works | Videos that come with subtitles | Anything your computer plays, in any app: videos with no subtitles in the language spoken, live streams, a browser, a media player |
+| For study | Pause and rewind in the player | History of recent lines, the last line stays up while you pause, copy a line, hide the romanization or translation once you don't need it |
+| Accuracy | Written by people, so more accurate | Speech recognition, so it mishears things, especially names and speech under music |
 
-You are learning a language and watching something in it. Kikitori listens to whatever your computer is playing, in any app, and shows each spoken line at the bottom of the screen three ways: as it is written, with small readings above the hard characters; in Latin letters, so you can say it; and translated. It works from the sound alone, so the video needs no subtitles of its own.
-
-Speech recognition, analysis and translation all run on your computer. No audio or text is sent anywhere, and no audio or captions are saved.
-
-Japanese is the first language. The name is a working title.
+Everything runs on your computer, with no account. No audio or text is sent anywhere, and no audio or captions are saved.
 
 ## Features
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/captions.jpg" alt="A caption in three lines: Japanese with readings above the kanji, romaji, and English">
-      <strong>Three lines per sentence.</strong> The script with readings above the kanji, the romaji, and the meaning. The English starts to appear, dimmed, while the line is still being spoken.
+      <img src="docs/screenshots/captions.jpg" alt="A caption in three lines: Japanese with furigana above the kanji, romaji, and English">
+      <strong>Script, reading, meaning.</strong> Each line as it is written, with the reading above the hard characters, then the romanization, then the translation. For Japanese that is furigana above the kanji, romaji, and English. The translation starts to appear, dimmed, while the line is still being spoken.
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/any-video.jpg" alt="A browser playing a video with a Kikitori caption below it">
-      <strong>Any app, no subtitles needed.</strong> It hears what the computer plays, so it works with a browser, a media player or a call, windowed or full screen. Clicks pass through the caption.
+      <strong>Any app, no subtitles needed.</strong> It hears what the computer plays, so it works with a browser, a media player or a call, windowed or full screen. Clicks pass through the caption to the video underneath.
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/permission.jpg" alt="The macOS prompt asking to let Kikitori record system audio">
-      <strong>Private by design.</strong> It listens to the computer's output, never the microphone. Models run locally, and turning captions off stops the listening.
+      <img src="docs/screenshots/history.jpg" alt="The History window listing recent lines with furigana, romaji and translations">
+      <strong>History.</strong> The last 200 lines, with readings, romanization and translations, for the sentence that went by too fast. Pause the video and the last line stays on screen. Kept in memory only.
     </td>
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/menu.jpg" alt="The menu-bar menu with Captions, Readings, Romanization, Translation, Text size, Move caption and History">
-      <strong>Controls in the menu bar.</strong> Turn captions on and off (also Cmd/Ctrl+Alt+Shift+C), hide any of the lines, change the text size, and move or resize the caption.
+      <img src="docs/screenshots/menu.jpg" alt="The menu-bar menu with Captions, Japanese, Languages, Readings, Romanization, Translation, Text size, Move caption, History and Quit">
+      <strong>Controls in the menu bar.</strong> Turn captions on and off from the menu or the keyboard, hide any of the three rows, change the text size, and move or resize the caption.
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/history.jpg" alt="The History window listing recent lines with readings, romaji and translations">
-      <strong>History.</strong> The last 200 lines, with readings, romaji and translations, for the sentence that went by too fast. Pause the video and the last line stays on screen; "Copy last line" puts it on the clipboard. Kept in memory only.
+      <img src="docs/screenshots/permission.jpg" alt="The macOS prompt asking to let Kikitori record system audio">
+      <strong>Private.</strong> It listens to the computer's sound output, never the microphone. Turning captions off stops the listening.
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/languages.jpg" alt="The Languages window downloading the Japanese pack with a progress bar">
-      <strong>Language packs.</strong> The app downloads what a language needs, checks every file and resumes after an interruption. Each model's licence and credits are listed.
+      <strong>Language packs.</strong> The app downloads what a language needs once, checks every file and resumes after an interruption. Each model's licence and credits are listed.
     </td>
   </tr>
 </table>
 
+## Using it
+
+Kikitori lives in the menu bar on a Mac, with no Dock icon, and in the system tray on Windows and Linux.
+
+1. **Start it** from Applications, the Start menu or your app launcher. The first time, choose **Download** in the Languages window and wait for the language to download. On a Mac, choose **Allow** when it asks to record system audio.
+2. **Play something** in that language, in any app. Captions appear at the bottom of the screen while there is speech.
+3. **Use the menu** (the Kikitori icon in the menu bar or tray):
+   - **Captions** turns captions on and off. The keyboard shortcut is Cmd+Option+Shift+C on a Mac and Ctrl+Alt+Shift+C on Windows and Linux, and works from any app.
+   - **Readings**, **Romanization** and **Translation** show or hide the readings above the script, the romanization and the translation.
+   - **Text size**: Small, Medium, Large or Extra large.
+   - **Move caption** lets you drag the caption anywhere and drag its edges to resize it. Choose **Done** when it is where you want it; the place is remembered.
+   - **History** opens the recent lines.
+   - **Copy last line** puts the last line's script, romanization and translation on the clipboard.
+   - **Languages...** downloads, updates or removes language packs.
+   - **Quit** closes the app.
+
+**Turning it off:** turn off **Captions** and it stops listening at once, and on a Mac the recording indicator goes away. **Quit** closes it completely.
+
+**Updating:** run the same install line again. It closes the running app, replaces it and opens the new one. Your settings and language packs stay.
+
+**Removing it:**
+
+```sh
+curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1))) -Uninstall
+```
+
+This keeps your settings and language packs in case you come back. Add `--delete-data` (Mac and Linux) or `-DeleteData` (Windows) to the end to remove them too.
+
+## Troubleshooting
+
+- **macOS asks to record system audio.** Choose Allow; Kikitori needs the sound your computer plays to make captions. macOS may ask again after an update.
+- **"Nothing has been heard yet."** The app has received only silence. If something is playing, macOS is probably withholding the sound: open System Settings, Privacy & Security, Screen & System Audio Recording, allow Kikitori, then quit and reopen it. On Windows and Linux, check that the app may record system audio.
+- **Captions appear for other sounds.** Kikitori hears everything the computer plays, including other tabs, music, calls and notification sounds. Pause the other sound, or turn **Captions** off when you are not watching.
+- **"No language is installed yet."** Choose **Languages...** in the menu and download one.
+- **The download stopped.** Choose **Resume download** or **Try again** in the Languages window; it continues where it stopped, also after quitting.
+- **Nothing shows during songs or loud music.** Speech under music or sound effects is often missed, and song lyrics come out garbled.
+- **Windows refuses to start it.** Windows 11 with Smart App Control turned on blocks apps that are not signed, however they were installed. See [docs/install.md](docs/install.md).
+
 ## How well it works
 
-Measured on this project's test material, on an Apple M5 Pro:
+These notes are for Japanese, the language available today. Clear speech such as narration, vlogs and read sentences comes out mostly right. Anime with music and effects is harder: expect roughly one character in five to be wrong, character names to be misheard, and the translation to carry every recognition mistake with it. The translation shown while a line is still being spoken is a first guess and can change, because Japanese puts the verb at the end. Treat it as a listening aid, not as a transcript. Copy-protected video, such as some streaming services, has not been tested.
 
-- **Delay:** text starts about 0.6 s after a line begins and settles about 0.2 s after it ends; the translation follows 0.1 to 0.3 s later.
-- **Clear speech** (narration, vlogs, read sentences) comes out mostly right: about 7% of characters wrong on read Japanese.
-- **Anime with music and effects** is much harder: about 22% of characters differ from the official captions on the test episode.
-- **Names** of characters are often misheard, and the translation carries every recognition mistake with it.
-- **Early translations** of a line in progress are provisional and sometimes wrong, because Japanese puts the verb last.
-- **Not tested:** copy-protected video such as Netflix ([#4](https://github.com/nitinnat/kikitori/issues/4)).
+## How it works
 
-## Built with
-
-| Part | Choice |
+| Part | What it uses |
 |---|---|
-| App | Tauri 2, a Rust core with plain HTML, CSS and JavaScript pages |
-| Audio capture | cpal: Core Audio process taps on macOS, WASAPI loopback on Windows, PulseAudio or PipeWire on Linux |
+| App | Tauri 2, a Rust core with plain HTML pages |
+| Capturing the sound | Core Audio on macOS, WASAPI on Windows, PulseAudio or PipeWire on Linux |
 | Speech recognition | sherpa-onnx running NVIDIA Parakeet TDT-CTC 0.6B (Japanese), with the Silero voice detector |
-| Japanese analysis | vibrato with the UniDic dictionary, for readings and romaji |
-| Translation | llama.cpp running Rikai 3.3B |
+| Readings and romanization (Japanese) | vibrato with the UniDic dictionary |
+| Translation (Japanese to English) | llama.cpp running Rikai 3.3B |
 
-## Reference
+All of it runs on your computer. To build it from source, see [docs/install.md](docs/install.md).
 
-- [Design](#design)
-- [Building from source](#building-from-source)
-- [Running the benchmarks](#running-the-benchmarks)
-- [Licence](#licence)
+## Licence
 
-### Design
+Apache-2.0. See [LICENSE](LICENSE). The speech, dictionary and translation models are downloaded separately and carry their own licences, which the app lists in its Languages window.
 
-- **Capture:** system audio through one small module per OS, delivered as 16 kHz mono.
-- **Text:** local speech recognition, the only source of text. The app does not read subtitle tracks.
-- **Analysis:** each line becomes tokens with a reading, a romanization and a dictionary form.
-- **Translation:** each line is translated locally, first while it is in progress and again when it ends.
-- **Overlay:** an always-on-top, click-through window.
-- **Language packs:** a language is a catalogue entry naming its speech model, analyser and translation model, downloaded on demand. The core does not know which language it is running.
-
-[IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) has the measurements behind each choice and the open problems.
-
-### Building from source
-
-You need Rust and `cmake`.
-
-```sh
-cd app/src-tauri
-cargo build --release
-./target/release/overlay
-```
-
-[docs/install.md](docs/install.md) describes how releases are cut.
-
-### Running the benchmarks
-
-```sh
-cd bakeoff
-uv sync
-uv run python bakeoff.py --n 40
-```
-
-The models and test audio are not in the repository; `bakeoff.py` expects them under `bakeoff/models` and `bakeoff/data`.
-
-### Licence
-
-Apache-2.0. See [LICENSE](LICENSE). Speech, dictionary and translation models are downloaded separately and carry their own licences, which the app lists under Languages.
+The demo plays "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. The subtitles inside that video are its creator's; the dark box below it is Kikitori.
