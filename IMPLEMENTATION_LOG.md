@@ -114,6 +114,18 @@ Same anime clips. "Rewritten" is the number of characters that were on screen an
 - **Idle:** macOS delivers nothing until some app starts playing. Delivery continued through 4 s of silence between two sounds.
 - **Unverified:** DRM-protected playback (steps are on issue #4), changing the output device during capture (issue #7), Bluetooth and multichannel devices, a packaged app with its own `NSAudioCaptureUsageDescription`.
 
+## CI and platforms
+
+`.github/workflows/ci.yml` runs on every pull request and push to main, on macOS (Apple Silicon), Windows and Linux (x64): `cargo fmt --check` (workspace and app), clippy with warnings denied, `cargo test --workspace`, and clippy plus `cargo build` of `app/src-tauri`. Rust is pinned to 1.94. The `lang-ja` dictionary tests run against vibrato's UniDic compact build, downloaded once and cached; `translate`'s `short_lines` test is `#[ignore]` (needs a model) and shows as ignored. The six build jobs run in parallel; with a warm cargo cache a job takes 1 to 4 minutes (Windows slowest), from cold up to 18 minutes (Windows). sherpa-onnx's prebuilt library has its own cache step, because rust-cache's cleanup deletes it from `target/`.
+
+Capture now goes through one loop for all three systems (`follow.rs`) that checks the default output every 0.5 s and reopens on the new device; the OS modules only pick the host and the device to record. Windows: WASAPI loopback of the default output. Linux: the default sink's `.monitor` source through cpal's PulseAudio host, a pure-Rust client that also talks to PipeWire's PulseAudio server; buffers are fixed at 10 ms because the server default is about 100 ms.
+
+What is proven where:
+
+- **macOS:** builds, tests and app build in CI. On the M5 Pro, capture still matches the earlier figures, and switching the default output (to a multi-output device made with a scratch Core Audio tool, then back) reopened capture on each device and sounds played after each switch arrived. There is only one physical output on that Mac, so capture missing audio after a switch was not reproduced with the old code, which still heard the multi-output device because it plays through the same speakers.
+- **Linux:** builds, tests and app build in CI. In a Debian container on arm64, a test tone played to a null sink came back as 16 kHz mono at the right frequency and level, with PulseAudio 17 and with PipeWire 1.4 (pipewire-pulse, WirePlumber), and a switch of the default sink mid-capture was followed (40 ms gap on PipeWire). On the PulseAudio null sink a stream took 1.5 to 2 s to start, as `parec` did; on PipeWire 60 ms. Never run on a real desktop.
+- **Windows:** builds, tests and app build in CI. Capture never run. Linking sherpa-onnx's static library with llama.cpp needs the static C runtime everywhere, set in `.cargo/config.toml` (#19).
+
 ## Overlay prototype
 
 `app/`: Tauri 2.13 with a static page (`app/ui`, no bundler). Run with `cargo run` in `app/src-tauri`; quit with `pkill -x overlay` (no Dock icon, no menu). It shows one hard-coded caption from a list of `{surface, reading, roman}` tokens.
