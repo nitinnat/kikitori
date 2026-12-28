@@ -40,6 +40,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: rustup toolchain install $RUST_VERSION --profile minimal --component clippy && rustup default $RUST_VERSION
       - uses: Swatinem/rust-cache@v2
+      # sherpa-onnx-sys unpacks its prebuilt library into target/, where rust-cache's cleanup
+      # deletes it but keeps the build script's fingerprint, so the link fails. This cache is
+      # listed after rust-cache so that it saves first; when it misses, the build script is
+      # made to run again.
+      - uses: actions/cache@v6
+        id: sherpa
+        with:
+          path: target/sherpa-onnx-prebuilt
+          key: sherpa-onnx-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - if: steps.sherpa.outputs.cache-hit != 'true'
+        run: rm -rf target/debug/.fingerprint/sherpa-onnx-sys-*
       - uses: actions/cache@v6
         id: dict
         with:
@@ -77,5 +88,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
+      # See the workspace job.
+      - uses: actions/cache@v6
+        id: sherpa
+        with:
+          path: app/src-tauri/target/sherpa-onnx-prebuilt
+          key: sherpa-onnx-app-${{ runner.os }}-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+      - if: steps.sherpa.outputs.cache-hit != 'true'
+        run: rm -rf target/debug/.fingerprint/sherpa-onnx-sys-*
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo build --locked
