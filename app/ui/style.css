@@ -43,3 +43,15 @@ rt {
   font-size: 26px;
   color: #ffe9a8;
 }
+
+#translation {
+  font-size: 24px;
+}
+
+#translation:empty {
+  display: none;
+}
+
+[hidden] {
+  display: none !important;
+}

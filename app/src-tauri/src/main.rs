@@ -1,6 +1,11 @@
+mod pipeline;
+
 use tauri::{Manager, PhysicalPosition};
 
 fn main() {
+    let pack = std::env::args().nth(1).expect("usage: overlay <language-pack.json>");
+    let pack = pipeline::Pack::open(&pack).expect("language pack");
+
     #[allow(unused_mut)]
     let mut app = tauri::Builder::default()
         .setup(|app| {
@@ -15,6 +20,13 @@ fn main() {
                     area.position.y + area.size.height as i32 - size.height as i32,
                 ))?;
             }
+
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                if let Err(e) = pipeline::run(pack, handle) {
+                    eprintln!("pipeline: {e}");
+                }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
