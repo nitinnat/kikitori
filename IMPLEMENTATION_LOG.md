@@ -119,7 +119,13 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 
 ## Speech recognition crate
 
-`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. A line ends after 0.15 s of silence, can end at a 0.1 s pause once it is 3 s long, and is split at 15 s. Those two values were chosen on the first 400 s of the Dr. STONE episode (92 captions): with 0.3 s and 5 s the recognizer produced 65 lines, 11 of them over 25 characters and the longest 50; with 0.15 s and 3 s it produced 82 lines, 3 over 25 characters and the longest 39, at 23.1% character errors against 22.2%. Going to 2 s raised errors to 24.2% for little gain. Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
+`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. Three rules end a line: 0.15 s of silence; the detector's own long-line rule (after 3 s it ends the line at a 0.1 s pause); and, also after 3 s, a cut at the longest gap between recognized tokens if that gap is at least 0.48 s. A line is split at 15 s whatever happens.
+
+The third rule exists because the detector's behaviour depends on how the audio happens to start: the same 30 s clip gave 8 lines or 3 depending on a few seconds of lead-in, and in the app it merged up to 14 s of dialogue into one caption. With all three rules, the first 400 s of the Dr. STONE episode (92 captions) gives 94 lines, 2 over 25 characters, longest 39, at 23.1% character errors (65 lines, 11 over 25, longest 50, 22.2% with the original 0.3 s and 5 s settings). Turning the detector's long-line rule off and relying on the token-gap cut alone was worse (35.6% errors): short leftovers after a cut often decode to nothing.
+
+Still wrong at line boundaries: a word is sometimes repeated at the start of the next line (この / この5年越し...) or a short shout after a cut is lost. Issue #17.
+
+Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
 
 On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 matched one caption, 78 merged two to six captions, 43 captions got no line (mostly gasps and effects, some speech under music), and the ending song came out as 13 garbled lines. Final text arrived a median 0.59 s after speech ended, measured while other builds were running.
 

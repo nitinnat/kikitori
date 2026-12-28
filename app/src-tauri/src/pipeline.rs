@@ -83,7 +83,8 @@ pub fn run(pack: Pack, app: AppHandle) -> Result<(), Box<dyn Error>> {
                 is_final,
             };
             app.emit("caption", &caption)?;
-            if is_final {
+            // An empty final only clears a partial that came to nothing.
+            if is_final && !text.is_empty() {
                 let roman: Vec<&str> = caption
                     .tokens
                     .iter()
