@@ -25,15 +25,15 @@ Packs are installed in `<app data dir>/packs` (`~/Library/Application Support/co
 
 Open problems, most important first:
 
-- Fast dialogue merges into one long line, which is too long for the overlay and slows decoding (issue #17).
+- Line boundaries on continuous audio: speech under music or effects is missed, song lyrics come out garbled, and a short shout after a cut can be lost (issue #17).
 - Character names not in the dictionary get wrong readings (issue #14).
 - Rikai drops characters missing from its vocabulary (the name 杠), and long merged lines take up to 0.9 s to translate.
 - The catalogue ships with the app; nothing fetches a newer one.
-- Nothing has been built or run on Windows or Linux (issue #19).
+- Capture has never run on Windows, and on Linux only in a container (issue #19).
 
 ## Decisions
 
-- **Shape:** desktop app for macOS, Windows and Linux that captures system audio and draws a click-through overlay. Planned stack: Tauri (Rust core, web overlay). Phones are out of scope: iOS does not allow capturing another app's audio.
+- **Shape:** desktop app for macOS, Windows and Linux that captures system audio and draws a click-through overlay. Stack: Tauri (Rust core, web overlay). Phones are out of scope: iOS does not allow capturing another app's audio.
 - **Speech runtime:** sherpa-onnx (Apache-2.0). It runs on all three systems, has Rust bindings, and ships every model tested below.
 - **Text source:** speech recognition only. The app produces script, readings, romanization and translation from the audio and never depends on a subtitle track (the user's decision; an earlier plan used Japanese subtitle files when available).
 - **Speech engine:** parakeet-ja, an offline model decoded again every 0.3 s behind a voice detector, showing only text that two consecutive decodes agree on. Model licence CC-BY-4.0, so the app must credit it.
@@ -104,9 +104,9 @@ Same anime clips. "Rewritten" is the number of characters that were on screen an
 
 ## Capture
 
-`crates/capture` (standalone crate, not yet in a workspace): `Capture::start(callback)` delivers all system output as 16 kHz mono f32 chunks; dropping it or calling `stop` ends capture. One module per OS behind that interface; only `macos.rs` exists.
+`crates/capture`: `Capture::start(callback)` delivers all system output as 16 kHz mono f32 chunks; dropping it or calling `stop` ends capture. Each OS module (`macos.rs`, `windows.rs`, `linux.rs`) only picks the host and device; `follow.rs` runs the stream (see CI and platforms).
 
-- **Approach:** `cpal` 0.18. An input stream opened on the default output device makes cpal create a Core Audio process tap (all processes, unmuted, private) inside a private aggregate device, which is what Apple's "Capturing system audio with Core Audio taps" describes. Doing it directly with `objc2-core-audio` would be about 250 lines of unsafe code and remove only one dependency, since cpal is built on the same objc2 crates. cpal does the same for WASAPI loopback, so the Windows module may be this one again; untested.
+- **Approach:** `cpal` 0.18. An input stream opened on the default output device makes cpal create a Core Audio process tap (all processes, unmuted, private) inside a private aggregate device, which is what Apple's "Capturing system audio with Core Audio taps" describes. Doing it directly with `objc2-core-audio` would be about 250 lines of unsafe code and remove only one dependency, since cpal is built on the same objc2 crates.
 - **Resampling:** a windowed-sinc low-pass in `resample.rs` (about 40 lines, no dependency) instead of `rubato`, which brings 15 crates. Tests cover 44.1, 48 and 96 kHz input.
 - **Verified on macOS 26.4, M5 Pro, built-in speakers:** `cargo run --example levels -- 7 out.wav` while `say` and `afplay` ran. Levels were non-zero, and the WAV matched a reference rendering of the same `say` phrase with a normalised correlation of 1.000 and gain 1.00, so the tap is taken before the volume control.
 - **Latency:** chunks of 512 frames at 48 kHz (171 samples, 10.7 ms) arrive every 10.7 ms, longest gap 11.4 ms. The resampler adds 0.7 ms. Starting takes about 90 ms. Time from an app producing a sample to the callback was not measured.
@@ -126,16 +126,14 @@ What is proven where:
 - **Linux:** builds, tests and app build in CI. In a Debian container on arm64, a test tone played to a null sink came back as 16 kHz mono at the right frequency and level, with PulseAudio 17 and with PipeWire 1.4 (pipewire-pulse, WirePlumber), and a switch of the default sink mid-capture was followed (40 ms gap on PipeWire). On the PulseAudio null sink a stream took 1.5 to 2 s to start, as `parec` did; on PipeWire 60 ms. Never run on a real desktop.
 - **Windows:** builds, tests and app build in CI. Capture never run. Linking sherpa-onnx's static library with llama.cpp needs the static C runtime everywhere, set in `.cargo/config.toml` (#19).
 
-## Overlay prototype
+## Overlay window
 
-`app/`: Tauri 2.13 with a static page (`app/ui`, no bundler). Run with `cargo run` in `app/src-tauri`; quit with `pkill -x overlay` (no Dock icon, no menu). It shows one hard-coded caption from a list of `{surface, reading, roman}` tokens.
-
-Checked on macOS 26.4 (M5 Pro, built-in display):
+`app/`: Tauri 2.13 with static pages (`app/ui`, no bundler). How the caption window floats over other apps, checked on macOS 26.4 (M5 Pro, built-in display) with an early prototype:
 
 - No native code is needed. The window options in `tauri.conf.json` (transparent, undecorated, always on top, visible on all workspaces, not focusable) plus `set_ignore_cursor_events(true)` are enough, on one condition: the accessory activation policy must be set before the app launches (`build()`, `set_activation_policy`, then `run()`). Set inside `setup`, the Dock icon still goes away but the window stays off other apps' full-screen Spaces, and raising the window level or setting `fullScreenAuxiliary` natively did not change that. An NSPanel was not needed.
 - With that, the window server lists the overlay on screen and in front of a normal window, a native full-screen window of another app, and a full-screen Chrome window. A mouse-down at the caption resolves to the window underneath (`NSWindow.windowNumber(at:belowWindowWithWindowNumber:)`); with cursor events not ignored it resolves to the overlay.
 - The window is non-opaque with a clear background and the webview does not draw one. The page was rendered in headless Chrome to check ruby and romaji layout.
-- All of this is window-server state, not pixels: the session had no Screen Recording or Accessibility permission, so there is no screenshot and no real click was sent.
+- All of this is window-server state, not pixels, and no real click was sent.
 - `macOSPrivateApi` and the `macos-private-api` feature are not needed for transparency since Tauri 2.12.1.
 - `Cargo.lock` holds `cargo-platform` at 0.3.3 because 0.3.5 needs Rust 1.97 and the machine has 1.94.
 
@@ -145,7 +143,7 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 
 - **Packs:** `languages.rs` reads the catalogue from the bundle's resources (`catalogue.json`, copied from `packs/catalogue.json`) and installs into the app data directory with `crates/packs`. At startup the app runs the last chosen installed pack, or the first, or opens the Languages window if there is none.
 - **Languages window** (`ui/languages.*`): what the app does and that it runs locally, then every catalogue or installed pack with download and installed size, Download / Resume / Try again / Update, Use, Remove (asks once more), and its licences and credits from the catalogue. While installing: overall and current-file progress, a time estimate from the last 20 s, and Cancel. Failures name the cause: no network (`packs::Error::Http`, which now also covers a connection lost mid-download), not enough disk space, a damaged download (deleted, retried from scratch), anything else with its error text. An unfinished install resumes from what is on disk, also after quitting.
-- **Switching packs:** `pipeline::start` hands the pack to one switching thread, which stops the running pipeline, waits for it and its translation thread to end (llama.cpp allows one model per process), then starts the next. While models load, the tray shows "Loading..." next to its icon and the caption window and Languages window say so. Line numbers continue across packs so pages never mistake a new line for an old one. Quit stops the pipeline first: exiting with a model loaded trips an assertion in llama.cpp's Metal teardown.
+- **Switching packs:** `pipeline::start` hands the pack to one switching thread, which stops the running pipeline, waits for it and its translation thread to end (llama.cpp allows one model per process), then starts the next. While models load, the tray shows "Loading..." next to its icon and the caption window and Languages window say so. Line numbers continue across packs so pages never mistake a new line for an old one. Every exit (Quit, logging out, an update, `NSRunningApplication.terminate`) stops the pipeline in the app's `Exit` event, because exiting with a model loaded trips an assertion in llama.cpp's Metal teardown; the tray title is set without waiting for the main thread so that the pipeline can stop while the main thread waits, and the wait ends after 5 s because starting capture blocks while the system-audio prompt cannot be answered (seen once with the screen locked). SIGTERM ends the process without running exit handlers, so it does not abort.
 - **Analysers:** the manifest's `analyser` names one of the analysers built into the app; the list is `analyser` in `pipeline.rs`. The manifest's `spaced` says whether the script puts spaces between words; captions carry it and the pages put spaces between tokens when it is set (issue #34).
 - **Off means off:** turning captions off drops the `Capture`, so the system's recording indicator goes away; models stay loaded.
 - **Caption layout:** script rows are measured after wrapping and each is followed by the romanization of its own tokens. The translation row is reserved while it is on its way. If the caption would outgrow the window, the text shrinks to as little as half size. An empty partial does not clear the previous line.
@@ -159,11 +157,11 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 
 ## Speech recognition crate
 
-`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. Three rules end a line: 0.15 s of silence; the detector's own long-line rule (after 3 s it ends the line at a 0.1 s pause); and, also after 3 s, a cut at the longest gap between recognized tokens if that gap is at least 0.48 s. A line is split at 15 s whatever happens.
+`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown, and never less than is already on screen (a shorter agreement waits); one last decode gives the final text. Three rules end a line: 0.15 s of silence; the detector's own long-line rule (after 3 s it ends the line at a 0.1 s pause); and, also after 3 s, a cut at the longest gap between recognized tokens if that gap is at least 0.48 s. A line is split at 15 s whatever happens.
 
 The third rule exists because the detector's behaviour depends on how the audio happens to start: the same 30 s clip gave 8 lines or 3 depending on a few seconds of lead-in, and in the app it merged up to 14 s of dialogue into one caption. With all three rules, the first 400 s of the Dr. STONE episode (92 captions) gives 94 lines, 2 over 25 characters, longest 39, at 23.1% character errors (65 lines, 11 over 25, longest 50, 22.2% with the original 0.3 s and 5 s settings). Turning the detector's long-line rule off and relying on the token-gap cut alone was worse (35.6% errors): short leftovers after a cut often decode to nothing.
 
-Still wrong at line boundaries: a word is sometimes repeated at the start of the next line (この / この5年越し...) or a short shout after a cut is lost. Issue #17.
+The gap after a line's first token is never a cut: that token is always timed at the start of the audio, so after a lead-in the cut ended the line after its first word and the rest, starting inside that word, decoded it again (この / この5年越し...). With 3, 5 or 7 s of silence before the same 400 s that took the errors from 24.5-25.9% to 21.8-22.5%; without a lead-in nothing changed. A short shout after a cut can still be lost (issue #17).
 
 Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
 
@@ -182,14 +180,14 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 
 ## Japanese analyser
 
-`crates/lang-ja`: vibrato with UniDic 3.1.1 (code MIT or Apache-2.0, dictionary BSD-3; the pack must ship the dictionary's `BSD` and `NOTICE` files). 24 MB download, 252 MB unpacked, loaded from a path. Verbs and adjectives are merged with their endings, particles stay separate, romaji is modified Hepburn with macrons, numbers and common counters are read by rule. 0.1 ms per line. On the 304 anime lines, 15 had an error of ours, mostly the names 千空 and 大樹. Tests need `JA_DICT=path/to/system.dic`.
+`crates/lang-ja`: vibrato with UniDic 3.1.1 (code MIT or Apache-2.0, dictionary BSD-3; the pack must ship the dictionary's `BSD` and `NOTICE` files). 24 MB download, 252 MB unpacked, loaded from a path. Verbs and adjectives are merged with their endings, particles stay separate, romaji is modified Hepburn with macrons, numbers and common counters are read by rule, a wave dash after kana (ち～っと) is read as ー. 0.1 ms per line. On the 304 anime lines, 15 had an error of ours, mostly the names 千空 and 大樹. Tests need `JA_DICT=path/to/system.dic`.
 
 ## Language packs
 
 `packs/catalogue.json` lists the packs; `crates/packs` lists, installs, removes and loads them, and the app uses it. An entry has the languages, a version, the files (URL, size, SHA-256, licence, attribution to show, purpose; an archive names the members to keep) and the manifest the app loads, with paths relative to the pack. `packs::load` makes every string equal to an installed path absolute, so the crate knows nothing of the manifest's shape. The manifest is the app's `Pack` (`pipeline.rs`): `lang`, `spaced`, `speech_model`, `vad_model`, `analyser`, `dictionary`, `translation`.
 
 - **Install:** downloads go to `<dir>/.partial/<id>/<sha256>` and resume with a range request; archives (`.tar.bz2`, `.tar.xz`, `.tar.zst`, `.zst` members) unpack in pure Rust; the finished pack is renamed to `<dir>/<id>`, so it is all there or absent. Free space is checked first; a lock file stops two installs or removals of one pack overlapping. `packs::downloaded` tells how much of an unfinished install is on disk.
-- **Dependencies:** `ureq` 3 (blocking, no async runtime, rustls with aws-lc-rs, the same on all three systems), `bzip2` (pure-Rust backend), `lzma-rust2`, `ruzstd`, `tar`, `sha2`, `fs4` for free space. All permissive: MIT, Apache-2.0, ISC, BSD-3-Clause, the bzip2 licence (`libbz2-rs-sys`) and CDLA-Permissive-2.0 (`webpki-roots`, the CA list).
+- **Dependencies:** `ureq` 3 (blocking, no async runtime, rustls with aws-lc-rs, the same on all three systems; certificates are checked against the system's trust store through `rustls-platform-verifier`, so networks that inspect TLS with their own CA work), `bzip2` (pure-Rust backend), `lzma-rust2`, `ruzstd`, `tar`, `sha2`, `fs4` for free space. All permissive: MIT, Apache-2.0, ISC, BSD-3-Clause, the bzip2 licence (`libbz2-rs-sys`) and CDLA-Permissive-2.0 (`webpki-roots`, `webpki-root-certs`).
 - **Japanese pack `ja-en`:** 2.58 GB download, 2.98 GB installed. Parakeet int8 (CC-BY-4.0, NVIDIA via sherpa-onnx), Silero VAD (MIT), vibrato UniDic 3.1.1 compact from vibrato v0.5.0 (BSD-3-Clause), Rikai 3.3B Q4_K_M at a pinned Hugging Face commit (MIT, from CAT-Translate-3.3b, MIT). Checksums are GitHub's release digests and Hugging Face's LFS hash, matched by the downloads.
 - **Translation prompt:** the line goes in 「」 and the answer starts with an opening “, with ” as a stop string. Without the quotes, lines of one or two syllables (え, ん, わ, え、) got chat replies asking for the text (issue #33); with them they get "Huh?", "Hmm.", "Wa", and the 20 longer Dr. STONE lines tried translated as well or better. `crates/translate/tests/short_lines.rs` (ignored; needs `TRANSLATE_CONFIG`) checks it.
 - **Verified (M5 Pro):** a full install took 82 s from the command line and 75 s from the app; cancel, quit and resume, a lost connection and a damaged download are covered under App.
@@ -197,7 +195,7 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 
 ## Not tested
 
-- Continuous anime audio, where the voice detector has to find the line boundaries itself, and more than one show.
-- GPU providers, Windows and Linux.
+- More than one show.
+- GPU providers for speech recognition; the app on Windows and Linux.
 - Whether a macOS audio tap receives sound from DRM-protected playback.
-- The overlay seen by eye or screenshot, above full-screen Safari and VLC, above playing video (including DRM video), on a second display, and on Windows and Linux.
+- The overlay above full-screen Safari and VLC, above playing video (including DRM video), on a second display, and on Windows and Linux.

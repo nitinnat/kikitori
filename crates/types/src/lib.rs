@@ -19,7 +19,8 @@ pub struct Token {
 /// Text from the speech recognizer for the line being spoken.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Transcript {
-    /// The line so far. Later updates only extend it, except that the final text may differ.
+    /// The line so far. Each one replaces the one before and is never shorter than it. The
+    /// final text may differ from all of them.
     Partial(String),
     /// The finished line.
     Final(String),

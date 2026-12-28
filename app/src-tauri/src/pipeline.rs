@@ -21,6 +21,10 @@ use types::{Analyzer, Caption, Transcript, Translator};
 /// Finished lines kept for the history window.
 const HISTORY: usize = 200;
 
+/// Starting capture blocks until the system-audio prompt is answered, which cannot happen
+/// while the screen is locked; an exit waits for the pipeline no longer than this.
+const STOP_WAIT: Duration = Duration::from_secs(5);
+
 /// After this much audio that is all zeros, the OS is most likely withholding it.
 const SILENT: usize = 5 * SAMPLE_RATE;
 
@@ -137,6 +141,15 @@ pub fn start_after(app: &AppHandle, source: Option<Source>, then: impl FnOnce() 
         .lock()
         .unwrap()
         .send((source, Box::new(then)));
+}
+
+/// Stops the running pack and waits until it has, or for `STOP_WAIT`.
+pub fn stop(app: &AppHandle) {
+    let (tx, rx) = mpsc::channel();
+    start_after(app, None, move || {
+        let _ = tx.send(());
+    });
+    let _ = rx.recv_timeout(STOP_WAIT);
 }
 
 fn status(app: &AppHandle, status: Status) {

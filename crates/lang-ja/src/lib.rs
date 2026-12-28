@@ -33,13 +33,21 @@ impl Japanese {
 impl types::Analyzer for Japanese {
     fn analyze(&self, line: &str) -> Vec<Token> {
         let mut worker = self.0.new_worker();
-        worker.reset_sentence(line);
+        worker.reset_sentence(long_marks(line));
         worker.tokenize();
         let mut morphemes: Vec<Morpheme> = Vec::new();
         for t in worker.token_iter() {
             morphemes.push(Morpheme::new(t.surface(), t.feature(), morphemes.last()));
         }
         let mut tokens: Vec<Token> = group(morphemes).iter().map(Group::token).collect();
+
+        // Show the line as written, with its wave dashes.
+        let mut at = 0;
+        for token in &mut tokens {
+            let end = at + token.surface.len();
+            token.surface = line[at..end].to_string();
+            at = end;
+        }
 
         // A word ending in っ doubles the consonant that starts the next word.
         for i in 0..tokens.len() {
@@ -103,7 +111,10 @@ impl Morpheme {
         Self {
             surface: surface.to_string(),
             base: field(10),
-            kana: field(20).map(unvoice),
+            // UniDic has no reading for a long-vowel mark on its own.
+            kana: field(20)
+                .or_else(|| (surface == "ー").then(|| surface.to_string()))
+                .map(unvoice),
             pron: field(9)
                 .map(unvoice)
                 .filter(|_| !(starts && surface == "は")),
@@ -191,7 +202,7 @@ fn group(morphemes: Vec<Morpheme>) -> Vec<Group> {
 impl Group {
     fn takes(&self, m: &Morpheme) -> bool {
         let last = self.morphemes.last().unwrap();
-        if m.is("補助記号", "") && (m.surface == "っ" || m.surface == "ッ") {
+        if m.is("補助記号", "") && ["っ", "ッ", "ー"].contains(&m.surface.as_str()) {
             return last.kana.is_some();
         }
         match self.kind {
@@ -303,6 +314,18 @@ impl Group {
         };
         Some(roman::hiragana(&prefix?) + &read)
     }
+}
+
+/// Casual writing lengthens a vowel with a wave dash (ち～っと, 恥ずかしい～), which UniDic
+/// takes for a symbol; after kana it is read as ー. Each is three bytes in UTF-8, so
+/// positions in the line stay the same.
+fn long_marks(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    for c in line.chars() {
+        let long = matches!(c, '～' | '〜') && out.chars().next_back().is_some_and(is_kana);
+        out.push(if long { 'ー' } else { c });
+    }
+    out
 }
 
 fn is_kana(c: char) -> bool {
