@@ -8,10 +8,19 @@ Run it (building llama.cpp needs `cmake`; without a global install, `uv run --no
 
 ```sh
 cd app/src-tauri
-uv run --no-project --with cmake -- cargo run --release -- /path/to/ja.json
+uv run --no-project --with cmake -- cargo run --release -- /path/to/ja.json   # or PACK=/path/to/ja.json
 ```
 
-`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`, and optionally `translation` (`translate::Config`: `model`, `prompt`, `max_tokens`, `stop`). Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number. Quit with `pkill -x overlay`.
+Package it (Tauri CLI installed once into `target`, not globally):
+
+```sh
+cd app/src-tauri
+cargo install tauri-cli --locked --root target/tauri-cli
+uv run --no-project --with cmake -- target/tauri-cli/bin/cargo-tauri build --bundles app
+open --env PACK=/path/to/ja.json target/release/bundle/macos/Kikitori.app
+```
+
+`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`, and optionally `translation` (`translate::Config`: `model`, `prompt`, `max_tokens`, `stop`). Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number. Quit from the menu-bar icon.
 
 Open problems, most important first:
 
@@ -116,6 +125,19 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 - All of this is window-server state, not pixels: the session had no Screen Recording or Accessibility permission, so there is no screenshot and no real click was sent.
 - `macOSPrivateApi` and the `macos-private-api` feature are not needed for transparency since Tauri 2.12.1.
 - `Cargo.lock` holds `cargo-platform` at 0.3.3 because 0.3.5 needs Rust 1.97 and the machine has 1.94.
+
+## App
+
+`app/`: menu-bar app, no Dock icon. The tray menu turns captions on and off (also `CmdOrCtrl+Alt+Shift+C`, `SHORTCUT` in `main.rs`), shows or hides readings, romanization and translation, sets the text size (`SIZES` in `settings.rs`), enters "Move caption" mode, opens History and quits. Settings and the caption's frame are saved as JSON in the app config directory; a saved frame whose centre is on no screen is replaced by the default bottom-centre position, at startup and on entering move mode.
+
+- **Off means off:** turning captions off drops the `Capture`, so the system's recording indicator goes away (seen in the menu bar); models stay loaded.
+- **Caption layout:** script rows are measured after wrapping and each is followed by the romanization of its own tokens. The translation row is reserved while it is on its way. If the caption would outgrow the window, the text shrinks to as little as half size. An empty partial does not clear the previous line.
+- **Problems in the UI:** a missing or unreadable pack, a model that fails to load, and 5 s of received audio that is all zeros (refused permission) show as a red box in the caption window.
+- **History:** the last 200 finished lines in memory, shared by the pipeline and the History window. Nothing is written to disk.
+- **Packaging:** the name is `productName` in `tauri.conf.json` only; `Info.plist` adds `LSUIElement` and `NSAudioCaptureUsageDescription`. Icons come from `icons/icon.svg` (`cargo tauri icon`), the tray template from `icons/tray.svg` (`--png 44`). Minimum macOS is 14.2 (Core Audio taps); Tauri's default 10.13 fails to build llama.cpp. Not signed.
+- **Debug hook:** debug builds read menu ids (`captions`, `readings`, `move`, `size-2`, ...) or caption JSON from stdin, which is how menus, move mode and long lines were tested without mouse access.
+- **Verified (macOS 26.4):** with Dr. STONE audio, all three rows render; a 27-token line wraps into two script rows each with its romanization; each line toggles off and on; text size and toggles survive a restart; an off-screen saved frame is reset; History fills and updates translations; the packaged app launches with no Dock icon and shows the missing-pack message, and with `PACK` set it asks for access to the Documents folder where the pack lives.
+- **Not verified:** clicking the tray menu, pressing the shortcut, and dragging or resizing in move mode with a real mouse or keyboard (no Accessibility access in the test session); the all-zeros message (permission was already granted); the packaged app's own system-audio prompt.
 
 ## Speech recognition crate
 
