@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Kikitori",
-  "version": "0.1.1",
-  "mainBinaryName": "kikitori",
-  "identifier": "com.nitinnat.kikitori",
+  "productName": "Noiverb",
+  "version": "0.2.0",
+  "mainBinaryName": "noiverb",
+  "identifier": "com.nitinnat.noiverb",
   "build": {
     "frontendDist": "../ui"
   },

@@ -1,5 +1,5 @@
 [project]
-name = "kikitori-bakeoff"
+name = "noiverb-bakeoff"
 version = "0"
 requires-python = ">=3.12,<3.14"
 dependencies = ["sherpa-onnx", "numpy", "soundfile", "jiwer"]

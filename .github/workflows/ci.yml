@@ -16,7 +16,29 @@ env:
   JA_DICT_URL: https://github.com/daac-tools/vibrato/releases/download/v0.5.0/unidic-cwj-3_1_1+compact.tar.xz
 
 jobs:
+  # Says whether anything other than documentation changed, so the builds can be skipped.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          files=$(git diff --name-only "$BASE" HEAD) || files=
+          if [ -z "$files" ] || echo "$files" | grep -qvE '(\.md$|^docs/|^LICENSE$)'; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo code=false >> "$GITHUB_OUTPUT"
+          fi
+
   fmt:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,6 +48,8 @@ jobs:
         working-directory: app/src-tauri
 
   workspace:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -67,6 +91,8 @@ jobs:
           JA_DICT: ${{ github.workspace }}/ja-dict/system.dic
 
   app:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -98,3 +124,16 @@ jobs:
         run: rm -rf target/sherpa-onnx-prebuilt target/debug/.fingerprint/sherpa-onnx-sys-*
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo build --locked
+
+  # The one check branch protection requires: a skipped matrix job reports no per-system
+  # checks, so those cannot be required themselves.
+  result:
+    name: CI result
+    needs: [fmt, workspace, app]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for r in ${{ needs.fmt.result }} ${{ needs.workspace.result }} ${{ needs.app.result }}; do
+            [ "$r" = success ] || [ "$r" = skipped ]
+          done

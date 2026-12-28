@@ -1,6 +1,6 @@
-# Installs or updates Kikitori on Windows, for this user only:   irm <address of this file> | iex
+# Installs or updates Noiverb on Windows, for this user only:   irm <address of this file> | iex
 # Removes it and keeps your data and language packs:            & ([scriptblock]::Create((irm <address of this file>))) -Uninstall
-# Add -DeleteData to remove them too. $env:KIKITORI_URL names another place holding SHA256SUMS and the app; the desktop
+# Add -DeleteData to remove them too. $env:NOIVERB_URL names another place holding SHA256SUMS and the app; the desktop
 # workflow writes the default, its own repository's releases, into the copy it uploads.
 param([switch] $Uninstall, [switch] $DeleteData)
 
@@ -8,10 +8,10 @@ param([switch] $Uninstall, [switch] $DeleteData)
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue' # the progress bar makes Windows PowerShell download many times slower
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $url = if ($env:KIKITORI_URL) { $env:KIKITORI_URL } else { '@RELEASES@' }
-  $app = Join-Path $env:LOCALAPPDATA 'Kikitori'
+  $url = if ($env:NOIVERB_URL) { $env:NOIVERB_URL } else { '@RELEASES@' }
+  $app = Join-Path $env:LOCALAPPDATA 'Noiverb'
   # settings and language packs, then the webview's storage
-  $data = (Join-Path $env:APPDATA 'com.nitinnat.kikitori'), (Join-Path $env:LOCALAPPDATA 'com.nitinnat.kikitori')
+  $data = (Join-Path $env:APPDATA 'com.nitinnat.noiverb'), (Join-Path $env:LOCALAPPDATA 'com.nitinnat.noiverb')
   $running = { Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$app\") } }
 
   function Close-App {
@@ -19,13 +19,13 @@ param([switch] $Uninstall, [switch] $DeleteData)
     for ($tries = 0; (& $running) -and $tries -lt 10; $tries++) { Start-Sleep -Milliseconds 500 }
     & $running | Stop-Process -Force
     for ($tries = 0; (& $running) -and $tries -lt 20; $tries++) { Start-Sleep -Milliseconds 500 }
-    if (& $running) { throw 'Kikitori is still open. Quit it, then run this again.' }
+    if (& $running) { throw 'Noiverb is still open. Quit it, then run this again.' }
   }
 
   if ($Uninstall) {
     Close-App
     # a copy installed elsewhere uses the same data
-    if ($DeleteData -and (Get-Process kikitori -ErrorAction SilentlyContinue)) {
+    if ($DeleteData -and (Get-Process noiverb -ErrorAction SilentlyContinue)) {
       throw 'Another copy of the app is open. Quit it, then run this again. Nothing was removed.'
     }
     $remover = Join-Path $app 'uninstall.exe'
@@ -37,16 +37,16 @@ param([switch] $Uninstall, [switch] $DeleteData)
     }
     if ($DeleteData) {
       $data | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
-      return 'Kikitori, its settings and its language packs are removed.'
+      return 'Noiverb, its settings and its language packs are removed.'
     }
-    return 'Kikitori is removed. Your settings and language packs are kept; -DeleteData removes them.'
+    return 'Noiverb is removed. Your settings and language packs are kept; -DeleteData removes them.'
   }
 
-  $temp = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "kikitori-$([guid]::NewGuid())")
+  $temp = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "noiverb-$([guid]::NewGuid())")
   try {
     $sums = Join-Path $temp 'SHA256SUMS'
     Invoke-WebRequest "$url/SHA256SUMS" -OutFile $sums -UseBasicParsing
-    $found = Select-String -Path $sums -Pattern '^([0-9a-f]{64})  (Kikitori_[0-9A-Za-z.-]+_x64-setup\.exe)$' | Select-Object -First 1
+    $found = Select-String -Path $sums -Pattern '^([0-9a-f]{64})  (Noiverb_[0-9A-Za-z.-]+_x64-setup\.exe)$' | Select-Object -First 1
     if (-not $found) { throw 'That release has no Windows app.' }
     $sum, $file = $found.Matches[0].Groups[1, 2].Value
     $setup = Join-Path $temp $file
@@ -59,6 +59,6 @@ param([switch] $Uninstall, [switch] $DeleteData)
   } finally {
     Remove-Item $temp -Recurse -Force
   }
-  Start-Process (Join-Path $app 'kikitori.exe')
-  'Kikitori is in the Start menu and is opening. Run this again to update it.'
+  Start-Process (Join-Path $app 'noiverb.exe')
+  'Noiverb is in the Start menu and is opening. Run this again to update it.'
 }

@@ -18,10 +18,10 @@ Package it (Tauri CLI installed once into `target`, not globally):
 cd app/src-tauri
 cargo install tauri-cli --locked --root target/tauri-cli
 uv run --no-project --with cmake -- target/tauri-cli/bin/cargo-tauri build --bundles app
-open target/release/bundle/macos/Kikitori.app
+open target/release/bundle/macos/Noiverb.app
 ```
 
-Packs are installed in `<app data dir>/packs` (`~/Library/Application Support/com.nitinnat.kikitori/packs` on macOS). A manifest given as the first argument or in `PACK` overrides them; it is the `manifest` of a catalogue entry with absolute paths (`cargo run -p packs --example pack -- manifest ja-en <dir>` prints one). The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number.
+Packs are installed in `<app data dir>/packs` (`~/Library/Application Support/com.nitinnat.noiverb/packs` on macOS). A manifest given as the first argument or in `PACK` overrides them; it is the `manifest` of a catalogue entry with absolute paths (`cargo run -p packs --example pack -- manifest ja-en <dir>` prints one). The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number.
 
 Open problems, most important first:
 
@@ -213,8 +213,8 @@ Where the time goes, measured in the app on anime audio: a decode costs about 40
 Free distribution in the style of nitinnat/jobbuffet; maintainer steps are in `docs/install.md`.
 
 - **Version:** `version` in `app/src-tauri/tauri.conf.json` is the only one that counts (the crates' Cargo versions are not used); the `release` workflow refuses a tag that is not `v` plus it.
-- **`desktop` workflow:** by hand, and on pushes to `main` touching `app/`, `crates/`, `scripts/`, `.cargo/`, `Cargo.lock` or the workflow. Builds with the Tauri CLI from npm, no cache, so a release is built from scratch: `.dmg` for Apple silicon (`macos-15`, about 7 min) and Intel (`macos-15-intel`, about 15 min; sherpa-onnx ships a static x64 library, so it cost nothing), NSIS per-user installer for Windows (`%LOCALAPPDATA%\Kikitori`), AppImage and `.deb` for Linux (Ubuntu 22.04, for an older glibc). Each job uploads its files, `SHA256SUMS` and its install script with the releases URL written in, then installs, updates, removes and removes-with-data using that script against the files served from the runner.
-- **Signing:** ad-hoc only (`signingIdentity: "-"`), hardened runtime off since nothing is notarised. Binary renamed `kikitori` (`mainBinaryName`) so the deb does not install `/usr/bin/overlay`.
+- **`desktop` workflow:** by hand, and on pushes to `main` touching `app/`, `crates/`, `scripts/`, `.cargo/`, `Cargo.lock` or the workflow. Builds with the Tauri CLI from npm, no cache, so a release is built from scratch: `.dmg` for Apple silicon (`macos-15`, about 7 min) and Intel (`macos-15-intel`, about 15 min; sherpa-onnx ships a static x64 library, so it cost nothing), NSIS per-user installer for Windows (`%LOCALAPPDATA%\Noiverb`), AppImage and `.deb` for Linux (Ubuntu 22.04, for an older glibc). Each job uploads its files, `SHA256SUMS` and its install script with the releases URL written in, then installs, updates, removes and removes-with-data using that script against the files served from the runner.
+- **Signing:** ad-hoc only (`signingIdentity: "-"`), hardened runtime off since nothing is notarised. Binary renamed `noiverb` (`mainBinaryName`) so the deb does not install `/usr/bin/overlay`.
 - **`release` workflow:** given a green `desktop` run id and a tag, checks the version, that all five files exist and match their checksums, joins the lists, drafts the release. A human publishes it. Run once from the PR branch: the checks passed on a real desktop run (all five files, checksums, both scripts identical across jobs), and drafting failed with 403, because GITHUB_TOKEN may not create a tag or ref on a commit whose workflow files differ from `main`'s; it has to be given a run of `main`.
 - **Verified:** macOS arm64 by hand (install from a local server, no quarantine, ad-hoc signature verifies, launches, update while open, uninstall keeps the 2.8 GB data, `--delete-data` against a temporary HOME, refuses when another copy is open). Linux in an amd64 Ubuntu 22.04 container under emulation (download, bad checksum refused, unpack, menu entry, uninstall, delete-data; the app started under Xvfb once host libraries were installed). Windows only on the CI runner.
 - **Not verified:** Gatekeeper's and SmartScreen's behaviour for a browser download, the Intel Mac build on a real Mac, the AppImage on a real Linux desktop. The AppImage leaves ALSA, fontconfig and GL to the host, as linuxdeploy does.
