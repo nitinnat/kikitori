@@ -11,11 +11,7 @@
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2">
 </p>
 
-<!-- Demo video with sound: replace this comment with the https://github.com/user-attachments/assets/... link on its own line once it is uploaded. -->
-
-<p align="center">
-  <img src="docs/screenshots/hero.gif" width="720" alt="Kikitori demo: installing with one line, downloading the Japanese pack, captions appearing under a Japanese video in three lines, and the menu-bar controls">
-</p>
+https://github.com/user-attachments/assets/8a0b34e2-4c59-4ece-85d2-d1a99967b4ab
 
 <p align="center">
   <a href="#install">Install</a> ·
@@ -26,7 +22,7 @@
   <a href="#reference">Reference</a>
 </p>
 
-The video in the demo is "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. Its own burned-in subtitles are the creator's; the dark box below the video is Kikitori.
+The video in the demo is "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. Its own burned-in subtitles are the creator's; the dark box below the video is Kikitori. The download step is sped up.
 
 ## Install
 
