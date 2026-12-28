@@ -50,4 +50,7 @@ jobs:
           [ "$(wc -l < SHA256SUMS)" = "$(ls | grep -cvE '^(SHA256SUMS|install\..*)$')" ]
           ls -l
       - name: Draft the release
-        run: GH_DEBUG=api gh release create "$TAG" --draft --target "$SHA" --title "Kikitori ${TAG#v}" --generate-notes release/*
+        run: |
+          gh api repos/$GH_REPO/releases -f tag_name=debug-draft -F draft=true -q .id || true
+          gh api repos/$GH_REPO/git/refs -f ref=refs/heads/debug-ref -f sha=$SHA -q .ref || true
+          gh release create "$TAG" --draft --target "$SHA" --title "Kikitori ${TAG#v}" --generate-notes release/*
