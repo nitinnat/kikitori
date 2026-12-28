@@ -1,5 +1,8 @@
 # Kikitori
 
+[![CI](https://github.com/nitinnat/kikitori/actions/workflows/ci.yml/badge.svg)](https://github.com/nitinnat/kikitori/actions/workflows/ci.yml)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+
 Live, local subtitles for language learners. While a video plays in any app, Kikitori listens to the system audio and shows what is being said in three lines: the original script, its romanization, and a translation. It works from the sound alone, so the video needs no subtitles.
 
 <!-- Demo video with sound: replace this comment with the https://github.com/user-attachments/assets/... link on its own line once it is uploaded. -->
@@ -11,6 +14,29 @@ Live, local subtitles for language learners. While a video plays in any app, Kik
 The scene and its synthesized voice were made for this demo. Kikitori only hears the audio.
 
 Japanese is the first language. The name is a working title.
+
+## Install
+
+**Mac or Linux:** open Terminal, paste this line and press Enter.
+
+```sh
+curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install.sh | sh
+```
+
+**Windows:** open PowerShell from the Start menu, paste this line and press Enter.
+
+```powershell
+irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1 | iex
+```
+
+It installs for you alone, with no administrator password, and opens the app. On first run the app downloads a language pack. macOS asks you to allow it to record system audio.
+
+- **Update it** by running the same line again. Your settings and language packs stay.
+- **Remove it:** `curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install.sh | sh -s -- --uninstall`, or on Windows `& ([scriptblock]::Create((irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1))) -Uninstall`. Language packs are kept; add `--delete-data` or `-DeleteData` to remove them too.
+
+The app isn't signed with a paid Apple or Microsoft certificate. [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download the file in a browser instead.
+
+Only macOS (Apple silicon) has been run by a person. The Windows and Linux builds pass CI, but their system-audio capture has not been tried on real machines ([#42](https://github.com/nitinnat/kikitori/issues/42)).
 
 ## Status
 

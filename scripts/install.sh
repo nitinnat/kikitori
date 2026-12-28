@@ -118,7 +118,8 @@ install() {
   rm -rf "$app"
   mv "$app.new" "$app"
   if [ $system = mac ]; then
-    open "$app"
+    # Launch Services takes a moment to forget a copy that has just quit
+    open "$app" 2>/dev/null || { sleep 1; open "$app"; }
   else
     menu_entry
     [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || nohup "$app/AppRun" >/dev/null 2>&1 &

@@ -62,9 +62,15 @@ jobs:
           else
             app="$HOME/.local/opt/kikitori" data="$HOME/.local/share/com.nitinnat.kikitori"
           fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y xvfb
+            Xvfb :99 & export DISPLAY=:99
+          fi
           mkdir -p "$data" && touch "$data/marker"
           sh dist/install.sh
+          sleep 5 && pgrep -f "^$app/"
           sh dist/install.sh
+          sleep 5 && pgrep -f "^$app/"
           [ -d "$app" ]
           if xattr -r "$app" 2>/dev/null | grep -q quarantine; then exit 1; fi
           sh dist/install.sh --uninstall

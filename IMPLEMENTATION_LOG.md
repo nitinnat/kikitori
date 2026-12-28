@@ -195,6 +195,17 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 - **Verified (M5 Pro):** a full install took 82 s from the command line and 75 s from the app; cancel, quit and resume, a lost connection and a damaged download are covered under App.
 - **Not done:** no catalogue updates beyond what ships with the app; replacing a pack while the app has its files open is untested and will likely fail on Windows.
 
+## Releases
+
+Free distribution in the style of nitinnat/jobbuffet; maintainer steps are in `docs/install.md`.
+
+- **Version:** `version` in `app/src-tauri/tauri.conf.json` is the only one that counts (the crates' Cargo versions are not used); the `release` workflow refuses a tag that is not `v` plus it.
+- **`desktop` workflow:** by hand, and on pushes to `main` touching `app/`, `crates/`, `scripts/`, `.cargo/`, `Cargo.lock` or the workflow. Builds with the Tauri CLI from npm, no cache, so a release is built from scratch: `.dmg` for Apple silicon (`macos-15`, about 7 min) and Intel (`macos-15-intel`, about 15 min; sherpa-onnx ships a static x64 library, so it cost nothing), NSIS per-user installer for Windows (`%LOCALAPPDATA%\Kikitori`), AppImage and `.deb` for Linux (Ubuntu 22.04, for an older glibc). Each job uploads its files, `SHA256SUMS` and its install script with the releases URL written in, then installs, updates, removes and removes-with-data using that script against the files served from the runner.
+- **Signing:** ad-hoc only (`signingIdentity: "-"`), hardened runtime off since nothing is notarised. Binary renamed `kikitori` (`mainBinaryName`) so the deb does not install `/usr/bin/overlay`.
+- **`release` workflow:** given a green `desktop` run id and a tag, checks the version, that all five files exist and match their checksums, joins the lists, drafts the release. A human publishes it. Never run yet.
+- **Verified:** macOS arm64 by hand (install from a local server, no quarantine, ad-hoc signature verifies, launches, update while open, uninstall keeps the 2.8 GB data, `--delete-data` against a temporary HOME, refuses when another copy is open). Linux in an amd64 Ubuntu 22.04 container under emulation (download, bad checksum refused, unpack, menu entry, uninstall, delete-data; the app started under Xvfb once host libraries were installed). Windows only on the CI runner.
+- **Not verified:** Gatekeeper's and SmartScreen's behaviour for a browser download, the Intel Mac build on a real Mac, the AppImage on a real Linux desktop. The AppImage leaves ALSA, fontconfig and GL to the host, as linuxdeploy does.
+
 ## Not tested
 
 - Continuous anime audio, where the voice detector has to find the line boundaries itself, and more than one show.
