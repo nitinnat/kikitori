@@ -30,6 +30,9 @@ pub enum Transcript {
 pub struct Caption {
     /// BCP 47 tag of the spoken language.
     pub lang: String,
+    /// Whether the language's script puts spaces between words, so tokens are shown with
+    /// spaces between them.
+    pub spaced: bool,
     /// Counts lines from 0. A line's partial captions, its final one and the final one sent
     /// again with its translation share it.
     pub line: u64,
