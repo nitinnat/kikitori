@@ -39,7 +39,7 @@ irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1 | 
 
 It installs for you alone, with no administrator password, and opens the app. On first run the app offers to download a language: Japanese to English is the only one so far, a 2.6 GB download that takes 3.0 GB on disk. After that it needs no internet connection.
 
-Runs on macOS 14.2 or later (Apple silicon or Intel), 64-bit Windows, and 64-bit Linux with PulseAudio or PipeWire. Only the Mac version has been used by a person so far; the Windows and Linux builds are built and tested automatically but not yet tried on a real machine. The app is not signed with a paid Apple or Microsoft certificate; [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download a file from the [releases page](https://github.com/nitinnat/kikitori/releases/latest) instead.
+Runs on macOS 14.2 or later (Apple silicon or Intel), 64-bit Windows, and 64-bit Linux with PulseAudio or PipeWire. The Mac version is the one in real use; the Windows and Linux versions are new and have not been tried on a real machine yet. The app is not signed with a paid Apple or Microsoft certificate; [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download a file from the [releases page](https://github.com/nitinnat/kikitori/releases/latest) instead.
 
 ## Why not just turn on subtitles?
 
@@ -68,7 +68,7 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/history.jpg" alt="The History window listing recent lines with furigana, romaji and translations">
-      <strong>History.</strong> The last 200 lines, with furigana, romaji and translations, for the sentence that went by too fast. Kept in memory only.
+      <strong>History.</strong> The last 200 lines, with furigana, romaji and translations, for the sentence that went by too fast. Pause the video and the last line stays on screen. Kept in memory only.
     </td>
   </tr>
   <tr>
@@ -87,8 +87,6 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
   </tr>
 </table>
 
-**In the next release:** while the video is paused, the last line stays on screen instead of fading after 4 seconds, and a **Copy last line** menu item puts its Japanese, romaji and English on the clipboard.
-
 ## Using it
 
 Kikitori lives in the menu bar on a Mac, with no Dock icon, and in the system tray on Windows and Linux.
@@ -101,6 +99,7 @@ Kikitori lives in the menu bar on a Mac, with no Dock icon, and in the system tr
    - **Text size**: Small, Medium, Large or Extra large.
    - **Move caption** lets you drag the caption anywhere and drag its edges to resize it. Choose **Done** when it is where you want it; the place is remembered.
    - **History** opens the recent lines.
+   - **Copy last line** puts the last line's Japanese, romaji and English on the clipboard.
    - **Languages...** downloads, updates or removes language packs.
    - **Quit** closes the app.
 
@@ -123,7 +122,7 @@ This keeps your settings and language packs in case you come back. Add `--delete
 ## Troubleshooting
 
 - **macOS asks to record system audio.** Choose Allow; Kikitori needs the sound your computer plays to make captions. macOS may ask again after an update.
-- **"Nothing has been heard yet" or "No sound is coming through".** The app has received only silence. If something is playing, macOS is probably withholding the sound: open System Settings, Privacy & Security, Screen & System Audio Recording, allow Kikitori, then quit and reopen it. On Windows and Linux, check that the app may record system audio.
+- **"Nothing has been heard yet."** The app has received only silence. If something is playing, macOS is probably withholding the sound: open System Settings, Privacy & Security, Screen & System Audio Recording, allow Kikitori, then quit and reopen it. On Windows and Linux, check that the app may record system audio.
 - **Captions appear for other sounds.** Kikitori hears everything the computer plays, including other tabs, music, calls and notification sounds. Pause the other sound, or turn **Captions** off when you are not watching.
 - **"No language is installed yet."** Choose **Languages...** in the menu and download Japanese.
 - **The download stopped.** Choose **Resume download** or **Try again** in the Languages window; it continues where it stopped, also after quitting.
@@ -132,7 +131,7 @@ This keeps your settings and language packs in case you come back. Add `--delete
 
 ## How well it works
 
-Clear speech such as narration, vlogs and read sentences comes out mostly right. Anime with music and effects is harder: on the episode it was tested on, roughly one character in five differed from the official captions; character names are often misheard, and the translation carries every recognition mistake with it. The English shown while a line is still being spoken is a first guess and can change, because Japanese puts the verb at the end. Treat it as a listening aid, not as a transcript. Copy-protected video, such as some streaming services, has not been tested.
+Clear speech such as narration, vlogs and read sentences comes out mostly right. Anime with music and effects is harder: expect roughly one character in five to be wrong, character names to be misheard, and the translation to carry every recognition mistake with it. The English shown while a line is still being spoken is a first guess and can change, because Japanese puts the verb at the end. Treat it as a listening aid, not as a transcript. Copy-protected video, such as some streaming services, has not been tested.
 
 ## How it works
 
@@ -144,7 +143,7 @@ Clear speech such as narration, vlogs and read sentences comes out mostly right.
 | Furigana and romaji | vibrato with the UniDic dictionary |
 | Translation | llama.cpp running Rikai 3.3B |
 
-All of it runs on your computer. Building from source and making a release are described in [docs/install.md](docs/install.md); measurements and design decisions are in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
+All of it runs on your computer. To build it from source, see [docs/install.md](docs/install.md).
 
 ## Licence
 
