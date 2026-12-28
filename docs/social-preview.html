@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Source of docs/social-preview.png: open at 1280x640 and take a screenshot. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  body { display: flex; align-items: center; gap: 56px; padding: 0 72px; box-sizing: border-box;
+         background: linear-gradient(135deg, #3a3f7a, #1b1d3a 70%); color: #fff; font-family: system-ui, sans-serif; }
+  .left { flex: 1; }
+  .brand { display: flex; align-items: center; gap: 20px; font-size: 44px; font-weight: 700; }
+  .brand img { width: 84px; height: 84px; }
+  h1 { margin: 34px 0 18px; font-size: 58px; line-height: 1.08; letter-spacing: -0.5px; }
+  p { margin: 0; font-size: 27px; line-height: 1.4; color: #d5d8f5; }
+  .caption { width: 500px; padding: 26px 30px 28px; border-radius: 22px; background: rgba(0, 0, 0, 0.62);
+             text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+  .script { font-size: 46px; font-weight: 600; line-height: 1.9; }
+  rt { font-size: 0.42em; font-weight: 500; }
+  .roman { font-size: 26px; color: #ffe9a8; margin-top: 2px; }
+  .meaning { font-size: 25px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand"><img src="../app/src-tauri/icons/icon.svg" alt="">Kikitori</div>
+    <h1>Learn a language from any video</h1>
+    <p>Live captions in the original script, with how to read it, how to say it, and what it means. No subtitles needed. Runs offline.</p>
+  </div>
+  <div class="caption">
+    <div class="script" lang="ja"><ruby>今日<rt>きょう</rt></ruby>はいい<ruby>天気<rt>てんき</rt></ruby>ですね</div>
+    <div class="roman">kyō wa ii tenki desu ne</div>
+    <div class="meaning">It's a nice day today, isn't it?</div>
+  </div>
+</body>
+</html>
