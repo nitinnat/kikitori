@@ -22,6 +22,11 @@ const END_SILENCE: f32 = 0.15;
 const PARTIAL_EVERY: usize = SAMPLE_RATE * 3 / 10;
 /// Past this the detector itself ends a line at a shorter pause than usual.
 const SOFT_MAX_LINE: f32 = 3.0;
+/// The detector does not always notice such a pause, so past the same length a line is
+/// also cut at its longest gap between tokens, if that gap is at least `MIN_GAP`.
+const MIN_GAP: f32 = 0.48;
+/// Tokens this close to the end of the audio may still change, so no cut is made there.
+const UNSETTLED: f32 = 0.6;
 /// Past this a line is split even if nobody stops talking, so decodes stay cheap.
 const MAX_LINE: usize = 15 * SAMPLE_RATE;
 /// Audio kept from before the window in which the detector reports speech, since it
@@ -109,9 +114,44 @@ impl Transcriber {
                 let stream = recognizer.create_stream();
                 stream.accept_waveform(SAMPLE_RATE as i32, audio);
                 recognizer.decode(&stream);
-                stream.get_result().map(|r| r.text).unwrap_or_default()
+                stream
+                    .get_result()
+                    .map(|r| Decoded {
+                        text: r.text,
+                        tokens: r.tokens.into_iter().zip(r.timestamps.unwrap_or_default()).collect(),
+                    })
+                    .unwrap_or_default()
             },
         )
+    }
+}
+
+#[derive(Default)]
+struct Decoded {
+    text: String,
+    /// Each token with the time it starts, in seconds from the start of the audio.
+    tokens: Vec<(String, f32)>,
+}
+
+impl Decoded {
+    /// The longest gap between tokens that is settled and at least `MIN_GAP`: the text
+    /// before it, and the sample at which the rest of the line starts.
+    fn cut(&self, samples: usize) -> Option<(String, usize)> {
+        let settled = samples as f32 / SAMPLE_RATE as f32 - UNSETTLED;
+        let (i, gap) = self
+            .tokens
+            .windows(2)
+            .enumerate()
+            .filter(|(_, pair)| pair[1].1 <= settled)
+            .map(|(i, pair)| (i, pair[1].1 - pair[0].1))
+            .max_by(|a, b| a.1.total_cmp(&b.1))?;
+        if gap < MIN_GAP {
+            return None;
+        }
+        let before: String = self.tokens[..=i].iter().map(|(t, _)| t.as_str()).collect();
+        let start = ((self.tokens[i].1 + gap / 2.0) * SAMPLE_RATE as f32) as usize;
+        // Sentence-piece tokens mark the start of a word with U+2581.
+        Some((before.replace('\u{2581}', " ").trim().to_string(), start))
     }
 }
 
@@ -135,7 +175,7 @@ impl Lines {
         samples: &[f32],
         mut is_speech: impl FnMut(&[f32]) -> bool,
         mut split: impl FnMut(),
-        mut decode: impl FnMut(&[f32]) -> String,
+        mut decode: impl FnMut(&[f32]) -> Decoded,
     ) -> Vec<Transcript> {
         let mut events = Vec::new();
         let mut unfed = std::mem::take(&mut self.unfed);
@@ -146,10 +186,12 @@ impl Lines {
             self.audio.extend_from_slice(window);
             let speech = is_speech(window);
             if self.speaking && !speech {
-                events.extend(self.finish(decode(&self.audio)));
+                events.extend(self.finish(decode(&self.audio).text));
+                // The lookback must not reach back into the line that just ended.
+                self.audio.clear();
             } else if self.speaking && self.audio.len() >= MAX_LINE {
                 split();
-                events.extend(self.finish(decode(&self.audio)));
+                events.extend(self.finish(decode(&self.audio).text));
                 self.audio.clear();
             }
             if !speech {
@@ -161,7 +203,15 @@ impl Lines {
 
         if self.speaking && self.audio.len() >= self.decoded + PARTIAL_EVERY {
             self.decoded = self.audio.len();
-            let text = decode(&self.audio);
+            let decoded = decode(&self.audio);
+            if self.audio.len() >= (SOFT_MAX_LINE * SAMPLE_RATE as f32) as usize
+                && let Some((before, start)) = decoded.cut(self.audio.len())
+            {
+                events.extend(self.finish(before));
+                self.audio.drain(..start);
+                return events;
+            }
+            let text = decoded.text;
             let agreed: String = self
                 .previous
                 .chars()
@@ -214,11 +264,30 @@ mod tests {
                 || splits += 1,
                 |a| {
                     decodes.push(a.to_vec());
-                    text(decodes.len())
+                    Decoded {
+                        text: text(decodes.len()),
+                        tokens: Vec::new(),
+                    }
                 },
             ));
         }
         (events, decodes, splits)
+    }
+
+    #[test]
+    fn cuts_a_long_line_at_its_longest_settled_gap() {
+        let tokens = |times: &[f32]| Decoded {
+            text: String::new(),
+            tokens: times.iter().map(|&t| ("あ".to_string(), t)).collect(),
+        };
+        // Gaps of 0.2, 0.6 and 0.2 s; the audio is 3 s long, so all are settled.
+        let (before, start) = tokens(&[0.5, 0.7, 1.3, 1.5]).cut(3 * S).unwrap();
+        assert_eq!(before, "ああ");
+        assert_eq!(start, S);
+        // No gap is long enough.
+        assert!(tokens(&[0.5, 0.7, 0.9]).cut(3 * S).is_none());
+        // The long gap ends too close to the end of the audio to trust.
+        assert!(tokens(&[0.5, 0.7, 2.6]).cut(3 * S).is_none());
     }
 
     #[test]
