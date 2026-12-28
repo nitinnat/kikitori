@@ -2,8 +2,8 @@
 //!
 //! A voice detector finds where each line starts and ends. While a line is in progress
 //! the offline model decodes the whole line so far every 0.3 s of new audio, and only
-//! the prefix two consecutive decodes agree on is shown. When the line ends, one last
-//! decode gives the final text.
+//! the prefix two consecutive decodes agree on is shown, once it is no shorter than the
+//! text already shown. When the line ends, one last decode gives the final text.
 
 use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, SileroVadModelConfig, VadModelConfig,
@@ -223,7 +223,8 @@ impl Lines {
                 .take_while(|(a, b)| a == b)
                 .map(|(a, _)| a)
                 .collect();
-            if !agreed.is_empty() && agreed != self.shown {
+            // Text that shrinks on screen is distracting, so a shorter agreement waits.
+            if agreed != self.shown && agreed.chars().count() >= self.shown.chars().count() {
                 events.push(Transcript::Partial(agreed.clone()));
                 self.shown = agreed;
             }
@@ -295,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn shows_only_what_two_decodes_agree_on() {
+    fn shows_only_what_two_decodes_agree_on_and_never_less() {
         let texts = [
             "あい",
             "あいう",
@@ -313,8 +314,8 @@ mod tests {
             [
                 Transcript::Partial("あい".into()),
                 Transcript::Partial("あいう".into()),
-                Transcript::Partial("あ".into()),
                 Transcript::Partial("あかさ".into()),
+                Transcript::Partial("あかさた".into()),
             ]
         );
         assert_eq!(
