@@ -1,0 +1,9 @@
+[package]
+name = "lang-ja"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+types = { path = "../types" }
+vibrato = { version = "0.5", default-features = false }
