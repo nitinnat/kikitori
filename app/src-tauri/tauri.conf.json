@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kikitori",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "mainBinaryName": "kikitori",
   "identifier": "com.nitinnat.kikitori",
   "build": {
     "frontendDist": "../ui"
@@ -31,7 +32,14 @@
     "targets": ["app"],
     "category": "Education",
     "macOS": {
-      "minimumSystemVersion": "14.2"
+      "minimumSystemVersion": "14.2",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libasound2"]
+      }
     },
     "icon": [
       "icons/32x32.png",
