@@ -2,6 +2,14 @@
 
 Live, local subtitles for language learners. While a video plays in any app, Kikitori listens to the system audio and shows what is being said in three lines: the original script, its romanization, and a translation. It works from the sound alone, so the video needs no subtitles.
 
+<!-- Demo video with sound: replace this comment with the https://github.com/user-attachments/assets/... link on its own line once it is uploaded. -->
+
+<p align="center">
+  <img src="docs/screenshots/hero.gif" width="760" alt="Kikitori captioning a spoken Japanese dialogue live: each line appears in Japanese with readings above the kanji, romaji below it, and an English translation">
+</p>
+
+The scene and its synthesized voice were made for this demo. Kikitori only hears the audio.
+
 Japanese is the first language. The name is a working title.
 
 ## Status
