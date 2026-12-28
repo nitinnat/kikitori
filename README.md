@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-blue" alt="Licence: Apache-2.0"></a>
 </p>
 
-https://github.com/user-attachments/assets/986fd884-c5a3-461a-b6a2-51c32d8e6b7f
+https://github.com/user-attachments/assets/7ecc285d-5229-4db0-9359-5bf25404b7e3
 
 <p align="center">
   <a href="#install">Install</a> ·
