@@ -2,8 +2,8 @@
 //!
 //! A voice detector finds where each line starts and ends. While a line is in progress
 //! the offline model decodes the whole line so far every 0.3 s of new audio, and only
-//! the prefix two consecutive decodes agree on is shown. When the line ends, one last
-//! decode gives the final text.
+//! the prefix two consecutive decodes agree on is shown, once it is no shorter than the
+//! text already shown. When the line ends, one last decode gives the final text.
 
 use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, SileroVadModelConfig, VadModelConfig,
@@ -140,12 +140,17 @@ struct Decoded {
 impl Decoded {
     /// The longest gap between tokens that is settled and at least `MIN_GAP`: the text
     /// before it, and the sample at which the rest of the line starts.
+    ///
+    /// The first token is timed at the start of the audio however late its word is spoken,
+    /// so the gap after it is no pause: a cut there ends the line after its first word and
+    /// starts the rest inside that word, which decodes as the word again.
     fn cut(&self, samples: usize) -> Option<(String, usize)> {
         let settled = samples as f32 / SAMPLE_RATE as f32 - UNSETTLED;
         let (i, gap) = self
             .tokens
             .windows(2)
             .enumerate()
+            .skip(1)
             .filter(|(_, pair)| pair[1].1 <= settled)
             .map(|(i, pair)| (i, pair[1].1 - pair[0].1))
             .max_by(|a, b| a.1.total_cmp(&b.1))?;
@@ -223,7 +228,8 @@ impl Lines {
                 .take_while(|(a, b)| a == b)
                 .map(|(a, _)| a)
                 .collect();
-            if !agreed.is_empty() && agreed != self.shown {
+            // Text that shrinks on screen is distracting, so a shorter agreement waits.
+            if agreed != self.shown && agreed.chars().count() >= self.shown.chars().count() {
                 events.push(Transcript::Partial(agreed.clone()));
                 self.shown = agreed;
             }
@@ -292,10 +298,12 @@ mod tests {
         assert!(tokens(&[0.5, 0.7, 0.9]).cut(3 * S).is_none());
         // The long gap ends too close to the end of the audio to trust.
         assert!(tokens(&[0.5, 0.7, 2.6]).cut(3 * S).is_none());
+        // The only long gap follows the first token.
+        assert!(tokens(&[0.0, 0.6, 0.8, 1.0]).cut(3 * S).is_none());
     }
 
     #[test]
-    fn shows_only_what_two_decodes_agree_on() {
+    fn shows_only_what_two_decodes_agree_on_and_never_less() {
         let texts = [
             "あい",
             "あいう",
@@ -313,8 +321,8 @@ mod tests {
             [
                 Transcript::Partial("あい".into()),
                 Transcript::Partial("あいう".into()),
-                Transcript::Partial("あ".into()),
                 Transcript::Partial("あかさ".into()),
+                Transcript::Partial("あかさた".into()),
             ]
         );
         assert_eq!(

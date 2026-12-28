@@ -11,8 +11,8 @@ use settings::{Settings, SIZES};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, Wry,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, Wry,
 };
 use tauri_plugin_global_shortcut::ShortcutState;
 use types::Caption;
@@ -111,11 +111,7 @@ fn choose(app: &AppHandle, id: &str) {
                 }
                 return;
             }
-            // Exiting with a model loaded trips an assertion in llama.cpp's Metal teardown.
-            "quit" => {
-                let app = app.clone();
-                return pipeline::start_after(&app.clone(), None, move || app.exit(0));
-            }
+            "quit" => return app.exit(0),
             id => {
                 if let Some(id) = id.strip_prefix("pack:") {
                     drop(s);
@@ -161,9 +157,13 @@ fn refresh(app: &AppHandle) {
 
 fn show_status(app: &AppHandle, status: &Status) {
     let title = matches!(status, Status::Loading(_)).then_some(LOADING);
-    if let Err(e) = app.tray_by_id("tray").unwrap().set_title(title) {
-        eprintln!("tray: {e}");
-    }
+    let tray = app.tray_by_id("tray").unwrap();
+    // Not waiting for the main thread: it waits for the pipeline while the app exits.
+    let _ = app.run_on_main_thread(move || {
+        if let Err(e) = tray.set_title(title) {
+            eprintln!("tray: {e}");
+        }
+    });
 }
 
 /// Makes the menu, the caption window, capture and the saved settings match the state.
@@ -383,7 +383,13 @@ fn main() {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-    app.run(|_, _| {});
+    app.run(|app, event| {
+        // However the app ends: exiting with a model loaded trips an assertion in llama.cpp's
+        // Metal teardown.
+        if let RunEvent::Exit = event {
+            pipeline::stop(app);
+        }
+    });
 }
 
 /// Reads menu item ids, captions as JSON, or `eval <window> <script>`, from stdin, for

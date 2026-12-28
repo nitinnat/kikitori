@@ -95,6 +95,11 @@ fn sentences() {
         ("300", "300/-/sanbyaku"),
         ("ABCで", "ABC/-/ABC で/-/de"),
         ("こっから", "こっ/-/kok から/-/kara"),
+        ("ち～っと", "ち～/-/chī っと/-/tto"),
+        ("な〜に", "な〜に/-/nāni"),
+        ("恥ずかしい～", "恥ずかしい～/はずかしいー/hazukashiī"),
+        ("待ってー", "待ってー/まってー/mattē"),
+        ("何～？", "何/なん/nan ～/-/- ？/-/-"),
     ];
     let ja = analyzer();
     let failures: Vec<String> = cases
