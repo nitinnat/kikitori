@@ -11,11 +11,7 @@
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2">
 </p>
 
-<!-- Demo video with sound: replace this comment with the https://github.com/user-attachments/assets/... link on its own line once it is uploaded. -->
-
-<p align="center">
-  <img src="docs/screenshots/hero.gif" width="720" alt="Kikitori demo: a Japanese video plays, captions are turned on from the menu bar and appear in three lines, lines are hidden and shown, and History lists what was said">
-</p>
+https://github.com/user-attachments/assets/554fb745-9c08-4736-8731-fc01913d2343
 
 <p align="center">
   <a href="#install">Install</a> ·
