@@ -28,3 +28,7 @@ uv run python bakeoff.py --n 40
 ```
 
 The models and test audio are not in the repository; `bakeoff.py` expects them under `bakeoff/models` and `bakeoff/data`.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE). Speech, dictionary and translation models are downloaded separately and carry their own licences.
