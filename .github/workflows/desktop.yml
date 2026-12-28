@@ -68,9 +68,10 @@ jobs:
           fi
           mkdir -p "$data" && touch "$data/marker"
           sh dist/install.sh
-          sleep 5 && pgrep -f "^$app/"
+          sleep 5 && pgrep -x kikitori
           sh dist/install.sh
-          sleep 5 && pgrep -f "^$app/"
+          # the update quit the copy that was open
+          sleep 5 && [ $(pgrep -x kikitori | wc -l) -eq 1 ]
           [ -d "$app" ]
           if xattr -r "$app" 2>/dev/null | grep -q quarantine; then exit 1; fi
           sh dist/install.sh --uninstall

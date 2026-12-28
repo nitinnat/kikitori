@@ -33,10 +33,23 @@ fail() {
   exit 1
 }
 
+# this copy's processes; on Linux the AppImage's launcher leaves only the name in the command line
+running() {
+  if [ $system = mac ]; then
+    pgrep -f "^$app/"
+  else
+    for p in /proc/[0-9]*; do
+      case $(readlink "$p/exe" 2>/dev/null) in "$app"/*) echo "${p#/proc/}" ;; esac
+    done
+  fi
+}
+
 quit_app() {
-  pkill -TERM -f "^$app/" || return 0
+  pids=$(running) || true
+  [ -n "$pids" ] || return 0
+  kill -TERM $pids 2>/dev/null || true
   for _ in $(seq 20); do
-    pgrep -f "^$app/" >/dev/null || return 0
+    [ -n "$(running)" ] || return 0
     sleep 0.5
   done
   fail 'the app is still open. Quit it, then run this again.'
