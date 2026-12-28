@@ -1,6 +1,7 @@
 # drafts a release from a finished desktop run: checks every file against its checksum and joins the lists into one
 name: release
 on:
+  push: {branches: [release]} # TEMPORARY
   workflow_dispatch:
     inputs:
       run:
@@ -19,8 +20,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN: ${{ inputs.run }}
-      TAG: ${{ inputs.tag }}
+      RUN: ${{ inputs.run || '52235562585' }}
+      TAG: ${{ inputs.tag || 'v0.1.0' }}
     steps:
       - name: The run passed on every system and the tag matches its version
         run: |
