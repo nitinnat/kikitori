@@ -26,6 +26,18 @@ Because an ad-hoc signature changes with every build, macOS will probably ask ag
 - **Windows:** if the browser holds the file back, choose Keep. At "Windows protected your PC", choose More info, then Run anyway. The installer installs for you alone. Windows 11 with Smart App Control on blocks unsigned apps with no way past it, however they were installed.
 - **Linux:** `sudo apt install ./<file>.deb`, or `chmod +x` the AppImage and run it. An AppImage needs FUSE; without it, `./<file>.AppImage --appimage-extract-and-run` starts it.
 
+## Building from source
+
+You need Rust and `cmake`.
+
+```sh
+cd app/src-tauri
+cargo build --release
+./target/release/overlay
+```
+
+`IMPLEMENTATION_LOG.md` has the commands for running with a pack under development and for packaging the app.
+
 ## Cutting a release
 
 1. Set `version` in `app/src-tauri/tauri.conf.json`, the only place it is kept, and merge that to `main`.
