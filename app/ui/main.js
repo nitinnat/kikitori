@@ -6,8 +6,12 @@ const text = document.getElementById("text");
 const roman = document.getElementById("roman");
 const translation = document.getElementById("translation");
 let hide;
+let shown = -1;
 
-function render({ lang, tokens, translation: meaning, is_final }) {
+function render({ lang, line, tokens, translation: meaning, is_final }) {
+  // A translation that arrives after the next line has started is not shown.
+  if (line < shown) return;
+  shown = line;
   clearTimeout(hide);
   text.lang = lang;
   text.replaceChildren();
