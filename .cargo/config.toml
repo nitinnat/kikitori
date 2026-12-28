@@ -1,7 +1,8 @@
 # sherpa-onnx's prebuilt Windows library is built with the static C runtime (/MT), and MSVC
-# refuses to link it with code built for the DLL runtime, so Rust and llama.cpp use it too.
+# refuses to link it with code built for the DLL runtime, so everything else uses it too.
 [target.'cfg(all(windows, target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static"]
 
 [env]
-LLAMA_STATIC_CRT = "1"
+# cmake-rs passes /MT, but CMake projects (llama.cpp) choose the runtime from this file.
+CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = { value = ".cargo/static-crt.cmake", relative = true }
