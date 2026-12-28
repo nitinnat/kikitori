@@ -8,10 +8,19 @@ Run it (building llama.cpp needs `cmake`; without a global install, `uv run --no
 
 ```sh
 cd app/src-tauri
-uv run --no-project --with cmake -- cargo run --release -- /path/to/ja.json
+uv run --no-project --with cmake -- cargo run --release -- /path/to/ja.json   # or PACK=/path/to/ja.json
 ```
 
-`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`, and optionally `translation` (`translate::Config`: `model`, `prompt`, `max_tokens`, `stop`). Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number. Quit with `pkill -x overlay`.
+Package it (Tauri CLI installed once into `target`, not globally):
+
+```sh
+cd app/src-tauri
+cargo install tauri-cli --locked --root target/tauri-cli
+uv run --no-project --with cmake -- target/tauri-cli/bin/cargo-tauri build --bundles app
+open --env PACK=/path/to/ja.json target/release/bundle/macos/Kikitori.app
+```
+
+`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`, and optionally `translation` (`translate::Config`: `model`, `prompt`, `max_tokens`, `stop`). Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number. Quit from the menu-bar icon.
 
 Open problems, most important first:
 
@@ -117,6 +126,19 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 - `macOSPrivateApi` and the `macos-private-api` feature are not needed for transparency since Tauri 2.12.1.
 - `Cargo.lock` holds `cargo-platform` at 0.3.3 because 0.3.5 needs Rust 1.97 and the machine has 1.94.
 
+## App
+
+`app/`: menu-bar app, no Dock icon. The tray menu turns captions on and off (also `CmdOrCtrl+Alt+Shift+C`, `SHORTCUT` in `main.rs`), shows or hides readings, romanization and translation, sets the text size (`SIZES` in `settings.rs`), enters "Move caption" mode, opens History and quits. Settings and the caption's frame are saved as JSON in the app config directory; a saved frame whose centre is on no screen is replaced by the default bottom-centre position, at startup and on entering move mode.
+
+- **Off means off:** turning captions off drops the `Capture`, so the system's recording indicator goes away (seen in the menu bar); models stay loaded.
+- **Caption layout:** script rows are measured after wrapping and each is followed by the romanization of its own tokens. The translation row is reserved while it is on its way. If the caption would outgrow the window, the text shrinks to as little as half size. An empty partial does not clear the previous line.
+- **Problems in the UI:** a missing or unreadable pack, a model that fails to load, and 5 s of received audio that is all zeros (refused permission) show as a red box in the caption window.
+- **History:** the last 200 finished lines in memory, shared by the pipeline and the History window. Nothing is written to disk.
+- **Packaging:** the name is `productName` in `tauri.conf.json` only; `Info.plist` adds `LSUIElement` and `NSAudioCaptureUsageDescription`. Icons come from `icons/icon.svg` (`cargo tauri icon`), the tray template from `icons/tray.svg` (`--png 44`). Minimum macOS is 14.2 (Core Audio taps); Tauri's default 10.13 fails to build llama.cpp. Not signed.
+- **Debug hook:** debug builds read menu ids (`captions`, `readings`, `move`, `size-2`, ...) or caption JSON from stdin, which is how menus, move mode and long lines were tested without mouse access.
+- **Verified (macOS 26.4):** with Dr. STONE audio, all three rows render; a 27-token line wraps into two script rows each with its romanization; each line toggles off and on; text size and toggles survive a restart; an off-screen saved frame is reset; History fills and updates translations; the packaged app launches with no Dock icon and shows the missing-pack message, and with `PACK` set it asks for access to the Documents folder where the pack lives.
+- **Not verified:** clicking the tray menu, pressing the shortcut, and dragging or resizing in move mode with a real mouse or keyboard (no Accessibility access in the test session); the all-zeros message (permission was already granted); the packaged app's own system-audio prompt.
+
 ## Speech recognition crate
 
 `crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. Three rules end a line: 0.15 s of silence; the detector's own long-line rule (after 3 s it ends the line at a 0.1 s pause); and, also after 3 s, a cut at the longest gap between recognized tokens if that gap is at least 0.48 s. A line is split at 15 s whatever happens.
@@ -143,6 +165,16 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 ## Japanese analyser
 
 `crates/lang-ja`: vibrato with UniDic 3.1.1 (code MIT or Apache-2.0, dictionary BSD-3; the pack must ship the dictionary's `BSD` and `NOTICE` files). 24 MB download, 252 MB unpacked, loaded from a path. Verbs and adjectives are merged with their endings, particles stay separate, romaji is modified Hepburn with macrons, numbers and common counters are read by rule. 0.1 ms per line. On the 304 anime lines, 15 had an error of ours, mostly the names 千空 and 大樹. Tests need `JA_DICT=path/to/system.dic`.
+
+## Language packs
+
+`packs/catalogue.json` lists the packs; `crates/packs` lists, installs, removes and loads them. An entry has the languages, a version, the files (URL, size, SHA-256, licence, attribution to show, purpose; an archive names the members to keep) and the manifest the app loads, with paths relative to the pack. `packs::load` makes every string equal to an installed path absolute, so the crate knows nothing of the manifest's shape. The manifest is today's `Pack` shape plus `analyser`, which the app does not read yet.
+
+- **Install:** downloads go to `<dir>/.partial/<id>/<sha256>` and resume with a range request; archives (`.tar.bz2`, `.tar.xz`, `.tar.zst`, `.zst` members) unpack in pure Rust; the finished pack is renamed to `<dir>/<id>`, so it is all there or absent. Free space is checked first; a lock file stops two installs or removals of one pack overlapping.
+- **Dependencies:** `ureq` 3 (blocking, no async runtime, rustls with aws-lc-rs, the same on all three systems), `bzip2` (pure-Rust backend), `lzma-rust2`, `ruzstd`, `tar`, `sha2`, `fs4` for free space. All permissive: MIT, Apache-2.0, ISC, BSD-3-Clause, the bzip2 licence (`libbz2-rs-sys`) and CDLA-Permissive-2.0 (`webpki-roots`, the CA list).
+- **Japanese pack `ja-en`:** 2.58 GB download, 2.98 GB installed. Parakeet int8 (CC-BY-4.0, NVIDIA via sherpa-onnx), Silero VAD (MIT), vibrato UniDic 3.1.1 compact from vibrato v0.5.0 (BSD-3-Clause), Rikai 3.3B Q4_K_M at a pinned Hugging Face commit (MIT, from CAT-Translate-3.3b, MIT). Checksums are GitHub's release digests and Hugging Face's LFS hash, matched by the downloads.
+- **Verified (M5 Pro):** a full install took 82 s. A second install killed with SIGKILL halfway through the 2 GB model (33 s) resumed from 1.0 GB and finished in 39 s; every unpacked file matched the hand-downloaded copies byte for byte. With `pack manifest`'s output, the `asr` `wav` example transcribed the model's Japanese test clips, `lang-ja`'s `analyze` gave romaji and `translate`'s `lines` translated them.
+- **Not done:** the app does not use the crate yet; no catalogue updates beyond what ships with the app; replacing a pack while the app has its files open is untested and will likely fail on Windows.
 
 ## Not tested
 
