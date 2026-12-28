@@ -18,10 +18,10 @@ pub const SAMPLE_RATE: usize = 16_000;
 /// Samples per voice-detector step; the only size Silero accepts at 16 kHz.
 const WINDOW: usize = 512;
 const MIN_SPEECH: f32 = 0.25;
-const END_SILENCE: f32 = 0.3;
+const END_SILENCE: f32 = 0.15;
 const PARTIAL_EVERY: usize = SAMPLE_RATE * 3 / 10;
 /// Past this the detector itself ends a line at a shorter pause than usual.
-const SOFT_MAX_LINE: f32 = 5.0;
+const SOFT_MAX_LINE: f32 = 3.0;
 /// Past this a line is split even if nobody stops talking, so decodes stay cheap.
 const MAX_LINE: usize = 15 * SAMPLE_RATE;
 /// Audio kept from before the window in which the detector reports speech, since it

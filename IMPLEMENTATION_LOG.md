@@ -119,7 +119,7 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 
 ## Speech recognition crate
 
-`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. A line can end at a 0.1 s pause once it is 5 s long and is split at 15 s. Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
+`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. A line ends after 0.15 s of silence, can end at a 0.1 s pause once it is 3 s long, and is split at 15 s. Those two values were chosen on the first 400 s of the Dr. STONE episode (92 captions): with 0.3 s and 5 s the recognizer produced 65 lines, 11 of them over 25 characters and the longest 50; with 0.15 s and 3 s it produced 82 lines, 3 over 25 characters and the longest 39, at 23.1% character errors against 22.2%. Going to 2 s raised errors to 24.2% for little gain. Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
 
 On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 matched one caption, 78 merged two to six captions, 43 captions got no line (mostly gasps and effects, some speech under music), and the ending song came out as 13 garbled lines. Final text arrived a median 0.59 s after speech ended, measured while other builds were running.
 
