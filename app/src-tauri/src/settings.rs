@@ -24,6 +24,8 @@ pub struct Settings {
     pub size: usize,
     /// The caption window's position and size in physical pixels.
     pub frame: Option<(i32, i32, u32, u32)>,
+    /// The id of the installed pack last chosen.
+    pub pack: Option<String>,
 }
 
 impl Default for Settings {
@@ -35,6 +37,7 @@ impl Default for Settings {
             translation: true,
             size: 1,
             frame: None,
+            pack: None,
         }
     }
 }

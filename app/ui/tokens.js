@@ -9,3 +9,15 @@ function ruby({ surface, reading }) {
   }
   return ruby;
 }
+
+// The tokens' elements, with a space between each two if the script is written that way.
+function words(elements, spaced) {
+  return spaced ? elements.flatMap((e, i) => (i ? [" ", e] : [e])) : elements;
+}
+
+// Fills every element that has a data-text attribute with that entry of `text`.
+function fillText(text) {
+  for (const element of document.querySelectorAll("[data-text]")) {
+    element.textContent = text[element.dataset.text];
+  }
+}

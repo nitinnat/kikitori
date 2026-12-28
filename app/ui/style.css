@@ -74,14 +74,19 @@ rt {
   display: none;
 }
 
+#status,
 #problem {
   max-width: 100%;
   box-sizing: border-box;
   padding: 8px 16px;
   border-radius: 10px;
-  background: rgba(120, 20, 20, 0.9);
+  background: rgba(0, 0, 0, 0.7);
   font-size: 16px;
   text-align: center;
+}
+
+#problem {
+  background: rgba(120, 20, 20, 0.9);
 }
 
 #hint {

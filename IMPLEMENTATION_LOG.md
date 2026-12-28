@@ -2,13 +2,14 @@
 
 ## State (2026-12-27)
 
-The pipeline runs end to end on macOS: system audio, speech recognition, Japanese analysis, translation, overlay. Played 30 s of anime through the speakers and the app showed the Japanese lines with readings, romaji and an English translation.
+The app installs and runs without a terminal on macOS: on first run it opens a Languages window, downloads the Japanese pack into its own data directory, and captions start without a restart. Played 30 s of anime through the speakers and the app showed the Japanese lines with readings, romaji and an English translation, from the installed pack with no `PACK` set.
 
-Run it (building llama.cpp needs `cmake`; without a global install, `uv run --no-project --with cmake -- cargo ...` puts one on PATH for the build):
+Build and run it (building llama.cpp needs `cmake`; without a global install, `uv run --no-project --with cmake -- cargo ...` puts one on PATH for the build):
 
 ```sh
 cd app/src-tauri
-uv run --no-project --with cmake -- cargo run --release -- /path/to/ja.json   # or PACK=/path/to/ja.json
+uv run --no-project --with cmake -- cargo run --release              # installed packs
+uv run --no-project --with cmake -- cargo run --release -- /path/to/manifest.json   # or PACK=..., for development
 ```
 
 Package it (Tauri CLI installed once into `target`, not globally):
@@ -17,17 +18,17 @@ Package it (Tauri CLI installed once into `target`, not globally):
 cd app/src-tauri
 cargo install tauri-cli --locked --root target/tauri-cli
 uv run --no-project --with cmake -- target/tauri-cli/bin/cargo-tauri build --bundles app
-open --env PACK=/path/to/ja.json target/release/bundle/macos/Kikitori.app
+open target/release/bundle/macos/Kikitori.app
 ```
 
-`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`, and optionally `translation` (`translate::Config`: `model`, `prompt`, `max_tokens`, `stop`). Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number. Quit from the menu-bar icon.
+Packs are installed in `<app data dir>/packs` (`~/Library/Application Support/com.nitinnat.kikitori/packs` on macOS). A manifest given as the first argument or in `PACK` overrides them; it is the `manifest` of a catalogue entry with absolute paths (`cargo run -p packs --example pack -- manifest ja-en <dir>` prints one). The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number.
 
 Open problems, most important first:
 
 - Fast dialogue merges into one long line, which is too long for the overlay and slows decoding (issue #17).
 - Character names not in the dictionary get wrong readings (issue #14).
 - Rikai drops characters missing from its vocabulary (the name 杠), and long merged lines take up to 0.9 s to translate.
-- Packs are hand-written manifests; nothing downloads models.
+- The catalogue ships with the app; nothing fetches a newer one.
 - Nothing has been built or run on Windows or Linux (issue #19).
 
 ## Decisions
@@ -128,16 +129,21 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 
 ## App
 
-`app/`: menu-bar app, no Dock icon. The tray menu turns captions on and off (also `CmdOrCtrl+Alt+Shift+C`, `SHORTCUT` in `main.rs`), shows or hides readings, romanization and translation, sets the text size (`SIZES` in `settings.rs`), enters "Move caption" mode, opens History and quits. Settings and the caption's frame are saved as JSON in the app config directory; a saved frame whose centre is on no screen is replaced by the default bottom-centre position, at startup and on entering move mode.
+`app/`: menu-bar app, no Dock icon. The tray menu turns captions on and off (also `CmdOrCtrl+Alt+Shift+C`, `SHORTCUT` in `main.rs`), lists the installed packs and switches between them, opens Languages..., shows or hides readings, romanization and translation, sets the text size (`SIZES` in `settings.rs`), enters "Move caption" mode, opens History and quits. Settings, the chosen pack and the caption's frame are saved as JSON in the app config directory; a saved frame whose centre is on no screen is replaced by the default bottom-centre position, at startup and on entering move mode.
 
-- **Off means off:** turning captions off drops the `Capture`, so the system's recording indicator goes away (seen in the menu bar); models stay loaded.
+- **Packs:** `languages.rs` reads the catalogue from the bundle's resources (`catalogue.json`, copied from `packs/catalogue.json`) and installs into the app data directory with `crates/packs`. At startup the app runs the last chosen installed pack, or the first, or opens the Languages window if there is none.
+- **Languages window** (`ui/languages.*`): what the app does and that it runs locally, then every catalogue or installed pack with download and installed size, Download / Resume / Try again / Update, Use, Remove (asks once more), and its licences and credits from the catalogue. While installing: overall and current-file progress, a time estimate from the last 20 s, and Cancel. Failures name the cause: no network (`packs::Error::Http`, which now also covers a connection lost mid-download), not enough disk space, a damaged download (deleted, retried from scratch), anything else with its error text. An unfinished install resumes from what is on disk, also after quitting.
+- **Switching packs:** `pipeline::start` hands the pack to one switching thread, which stops the running pipeline, waits for it and its translation thread to end (llama.cpp allows one model per process), then starts the next. While models load, the tray shows "Loading..." next to its icon and the caption window and Languages window say so. Line numbers continue across packs so pages never mistake a new line for an old one. Quit stops the pipeline first: exiting with a model loaded trips an assertion in llama.cpp's Metal teardown.
+- **Analysers:** the manifest's `analyser` names one of the analysers built into the app; the list is `analyser` in `pipeline.rs`. The manifest's `spaced` says whether the script puts spaces between words; captions carry it and the pages put spaces between tokens when it is set (issue #34).
+- **Off means off:** turning captions off drops the `Capture`, so the system's recording indicator goes away; models stay loaded.
 - **Caption layout:** script rows are measured after wrapping and each is followed by the romanization of its own tokens. The translation row is reserved while it is on its way. If the caption would outgrow the window, the text shrinks to as little as half size. An empty partial does not clear the previous line.
-- **Problems in the UI:** a missing or unreadable pack, a model that fails to load, and 5 s of received audio that is all zeros (refused permission) show as a red box in the caption window.
+- **Problems in the UI:** an unreadable pack, a model that fails to load, and 5 s of received audio that is all zeros (refused permission) show as a red box in the caption window.
+- **Page text:** each page keeps its user-facing text in a `TEXT` object at the top of its script; elements with `data-text` are filled from it.
 - **History:** the last 200 finished lines in memory, shared by the pipeline and the History window. Nothing is written to disk.
 - **Packaging:** the name is `productName` in `tauri.conf.json` only; `Info.plist` adds `LSUIElement` and `NSAudioCaptureUsageDescription`. Icons come from `icons/icon.svg` (`cargo tauri icon`), the tray template from `icons/tray.svg` (`--png 44`). Minimum macOS is 14.2 (Core Audio taps); Tauri's default 10.13 fails to build llama.cpp. Not signed.
-- **Debug hook:** debug builds read menu ids (`captions`, `readings`, `move`, `size-2`, ...) or caption JSON from stdin, which is how menus, move mode and long lines were tested without mouse access.
-- **Verified (macOS 26.4):** with Dr. STONE audio, all three rows render; a 27-token line wraps into two script rows each with its romanization; each line toggles off and on; text size and toggles survive a restart; an off-screen saved frame is reset; History fills and updates translations; the packaged app launches with no Dock icon and shows the missing-pack message, and with `PACK` set it asks for access to the Documents folder where the pack lives.
-- **Not verified:** clicking the tray menu, pressing the shortcut, and dragging or resizing in move mode with a real mouse or keyboard (no Accessibility access in the test session); the all-zeros message (permission was already granted); the packaged app's own system-audio prompt.
+- **Debug hook:** debug builds read menu ids (`captions`, `languages`, `pack:ja-en`, `size-2`, ...), caption JSON, or `eval <window> <script>` from stdin. To keep release speed with the hook, build with `CARGO_TARGET_DIR=target/probe CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true`.
+- **Verified (macOS 26.4, M5 Pro), clicks sent through the debug hook's `eval`, not a mouse:** first run with no packs opened the Languages window and the caption window said no language was installed; Download showed both progress bars and an estimate; Cancel at 1.2 GB, quit, relaunch showed "1.2 GB of 2.6 GB downloaded" and Resume; an unreachable proxy gave the network message; a corrupted finished download gave the damaged-file message; Try again finished the install, the pack became "In use" and the anime clip captioned with all three rows without a restart. Re-choosing the pack showed "Loading..." in the tray, caption and window, then translated again. Relaunching went straight to captions. Remove (with confirmation) stopped the pipeline and returned to the first-run state; reinstalling took 75 s. A spaced caption rendered with spaces. Quit exits 0. The packaged app holds `Contents/Resources/catalogue.json`, started with the installed pack without asking for Documents access (issue #32), and on reaching capture macOS showed its own system-audio prompt with the app's text; the prompt was not answered.
+- **Not verified:** clicking the tray menu, the shortcut and dragging in move mode with a real mouse or keyboard; the not-enough-space message (only by reading the code); two packs installed at once (the catalogue has one); the all-zeros message; captions from the packaged app (its audio permission was not granted in the test session).
 
 ## Speech recognition crate
 
@@ -153,7 +159,7 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 
 ## Translation
 
-`crates/translate`: `Llama` runs a GGUF model through llama.cpp, greedy, with the model path, prompt (special tokens written out, `{line}` for the line), `max_tokens` and `stop` strings from the pack. The pack uses Rikai 3.3B alpha (MIT, Q4_K_M), no context, prompt `<|user|>Translate the following Japanese text into English.\n\n{line}</s><|assistant|>`, 96 tokens, as in the benchmark (#23).
+`crates/translate`: `Llama` runs a GGUF model through llama.cpp, greedy, with the model path, prompt (special tokens written out, `{line}` for the line), `max_tokens` and `stop` strings from the pack. The pack uses Rikai 3.3B alpha (MIT, Q4_K_M), no context, 96 tokens, with the benchmark's prompt (#23) plus quotes around the line (see Language packs).
 
 - **Binding:** `llama-cpp-2` (MIT or Apache-2.0), the maintained one; it builds llama.cpp from source with cmake on all three systems and uses Metal on macOS by default. No maintained binding ships prebuilt libraries. Default features are off (no OpenMP, no libcommon).
 - **App:** a finished line is shown at once and sent to a translation thread; the caption is sent again with `translation` filled. `Caption.line` numbers lines so the page ignores a translation for a line it has moved past. If lines finish faster than they translate, only the newest waiting one is translated.
@@ -168,13 +174,14 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 
 ## Language packs
 
-`packs/catalogue.json` lists the packs; `crates/packs` lists, installs, removes and loads them. An entry has the languages, a version, the files (URL, size, SHA-256, licence, attribution to show, purpose; an archive names the members to keep) and the manifest the app loads, with paths relative to the pack. `packs::load` makes every string equal to an installed path absolute, so the crate knows nothing of the manifest's shape. The manifest is today's `Pack` shape plus `analyser`, which the app does not read yet.
+`packs/catalogue.json` lists the packs; `crates/packs` lists, installs, removes and loads them, and the app uses it. An entry has the languages, a version, the files (URL, size, SHA-256, licence, attribution to show, purpose; an archive names the members to keep) and the manifest the app loads, with paths relative to the pack. `packs::load` makes every string equal to an installed path absolute, so the crate knows nothing of the manifest's shape. The manifest is the app's `Pack` (`pipeline.rs`): `lang`, `spaced`, `speech_model`, `vad_model`, `analyser`, `dictionary`, `translation`.
 
-- **Install:** downloads go to `<dir>/.partial/<id>/<sha256>` and resume with a range request; archives (`.tar.bz2`, `.tar.xz`, `.tar.zst`, `.zst` members) unpack in pure Rust; the finished pack is renamed to `<dir>/<id>`, so it is all there or absent. Free space is checked first; a lock file stops two installs or removals of one pack overlapping.
+- **Install:** downloads go to `<dir>/.partial/<id>/<sha256>` and resume with a range request; archives (`.tar.bz2`, `.tar.xz`, `.tar.zst`, `.zst` members) unpack in pure Rust; the finished pack is renamed to `<dir>/<id>`, so it is all there or absent. Free space is checked first; a lock file stops two installs or removals of one pack overlapping. `packs::downloaded` tells how much of an unfinished install is on disk.
 - **Dependencies:** `ureq` 3 (blocking, no async runtime, rustls with aws-lc-rs, the same on all three systems), `bzip2` (pure-Rust backend), `lzma-rust2`, `ruzstd`, `tar`, `sha2`, `fs4` for free space. All permissive: MIT, Apache-2.0, ISC, BSD-3-Clause, the bzip2 licence (`libbz2-rs-sys`) and CDLA-Permissive-2.0 (`webpki-roots`, the CA list).
 - **Japanese pack `ja-en`:** 2.58 GB download, 2.98 GB installed. Parakeet int8 (CC-BY-4.0, NVIDIA via sherpa-onnx), Silero VAD (MIT), vibrato UniDic 3.1.1 compact from vibrato v0.5.0 (BSD-3-Clause), Rikai 3.3B Q4_K_M at a pinned Hugging Face commit (MIT, from CAT-Translate-3.3b, MIT). Checksums are GitHub's release digests and Hugging Face's LFS hash, matched by the downloads.
-- **Verified (M5 Pro):** a full install took 82 s. A second install killed with SIGKILL halfway through the 2 GB model (33 s) resumed from 1.0 GB and finished in 39 s; every unpacked file matched the hand-downloaded copies byte for byte. With `pack manifest`'s output, the `asr` `wav` example transcribed the model's Japanese test clips, `lang-ja`'s `analyze` gave romaji and `translate`'s `lines` translated them.
-- **Not done:** the app does not use the crate yet; no catalogue updates beyond what ships with the app; replacing a pack while the app has its files open is untested and will likely fail on Windows.
+- **Translation prompt:** the line goes in 「」 and the answer starts with an opening “, with ” as a stop string. Without the quotes, lines of one or two syllables (え, ん, わ, え、) got chat replies asking for the text (issue #33); with them they get "Huh?", "Hmm.", "Wa", and the 20 longer Dr. STONE lines tried translated as well or better. `crates/translate/tests/short_lines.rs` (ignored; needs `TRANSLATE_CONFIG`) checks it.
+- **Verified (M5 Pro):** a full install took 82 s from the command line and 75 s from the app; cancel, quit and resume, a lost connection and a damaged download are covered under App.
+- **Not done:** no catalogue updates beyond what ships with the app; replacing a pack while the app has its files open is untested and will likely fail on Windows.
 
 ## Not tested
 

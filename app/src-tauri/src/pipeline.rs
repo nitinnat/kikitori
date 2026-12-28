@@ -1,17 +1,20 @@
 //! System audio in, captions out: capture, speech recognition, analysis, then a `caption`
 //! event to every window for each change of the line being spoken. Finished lines are
 //! translated on their own thread and sent again with the translation.
+//!
+//! One pack runs at a time. `start` stops the running one, if any, and loads another.
 
 use std::collections::VecDeque;
 use std::error::Error;
 use std::fs::File;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use asr::{Config, OfflineModelConfig, Transcriber, SAMPLE_RATE};
 use capture::Capture;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use types::{Analyzer, Caption, Transcript, Translator};
 
@@ -27,8 +30,37 @@ const NO_SOUND: &str = "No sound is coming through. Allow system audio recording
 #[cfg(not(target_os = "macos"))]
 const NO_SOUND: &str = "No sound is coming through. Check that this app may record system audio.";
 
+/// Where the running pack comes from.
+#[derive(Clone)]
+pub enum Source {
+    /// A manifest file named on the command line or in `PACK`, for development.
+    File(String),
+    /// A pack installed by the app.
+    Installed(packs::Pack),
+}
+
+impl Source {
+    pub fn id(&self) -> Option<&str> {
+        match self {
+            Source::File(_) => None,
+            Source::Installed(pack) => Some(&pack.id),
+        }
+    }
+}
+
+/// What the caption window and the tray show about the pipeline.
+#[derive(Clone, PartialEq, Serialize)]
+#[serde(tag = "state", content = "name", rename_all = "snake_case")]
+pub enum Status {
+    /// No pack is installed.
+    NoPack,
+    /// The models of the named pack are loading.
+    Loading(String),
+    /// Listening, or stopped by a problem.
+    Running,
+}
+
 /// What the app shell and the pipeline share.
-#[derive(Default)]
 pub struct Control {
     /// Capture runs only while this is set.
     pub listening: AtomicBool,
@@ -36,6 +68,81 @@ pub struct Control {
     pub history: Mutex<VecDeque<Caption>>,
     /// Something the user has to fix, in plain words.
     pub problem: Mutex<Option<String>>,
+    pub status: Mutex<Status>,
+    /// The pack last asked for, which may still be loading.
+    pub source: Mutex<Option<Source>>,
+    /// Numbers lines across packs, so a page never takes a new pack's line for an old one.
+    line: AtomicU64,
+    switches: Mutex<mpsc::Sender<Switch>>,
+}
+
+/// Run `then` once the running pack has stopped, then start `source`.
+type Switch = (Option<Source>, Box<dyn FnOnce() + Send>);
+
+impl Control {
+    pub fn new(app: &AppHandle) -> Self {
+        let (tx, rx) = mpsc::channel::<Switch>();
+        let app = app.clone();
+        // Switches run in order on one thread, so the last pack asked for is the one that runs.
+        std::thread::spawn(move || {
+            let mut running: Option<(Arc<AtomicBool>, JoinHandle<()>)> = None;
+            for (source, then) in rx {
+                if let Some((stop, thread)) = running.take() {
+                    stop.store(true, Ordering::Relaxed);
+                    let _ = thread.join();
+                }
+                then();
+                report(&app, None);
+                let Some(source) = source else {
+                    status(&app, Status::NoPack);
+                    continue;
+                };
+                let stop = Arc::new(AtomicBool::new(false));
+                let thread = {
+                    let (app, stop) = (app.clone(), stop.clone());
+                    std::thread::spawn(move || {
+                        if let Err(e) = run(source, &app, &stop) {
+                            eprintln!("pipeline: {e}");
+                            report(&app, Some(e.to_string()));
+                            status(&app, Status::Running);
+                        }
+                    })
+                };
+                running = Some((stop, thread));
+            }
+        });
+        Self {
+            listening: AtomicBool::new(false),
+            history: Mutex::default(),
+            problem: Mutex::default(),
+            status: Mutex::new(Status::NoPack),
+            source: Mutex::default(),
+            line: AtomicU64::new(0),
+            switches: Mutex::new(tx),
+        }
+    }
+}
+
+/// Stops the running pack and starts `source`, or nothing.
+pub fn start(app: &AppHandle, source: Option<Source>) {
+    start_after(app, source, || {});
+}
+
+/// Like `start`, running `then` while no pack is running.
+pub fn start_after(app: &AppHandle, source: Option<Source>, then: impl FnOnce() + Send + 'static) {
+    let control = app.state::<Control>();
+    *control.source.lock().unwrap() = source.clone();
+    let _ = control
+        .switches
+        .lock()
+        .unwrap()
+        .send((source, Box::new(then)));
+}
+
+fn status(app: &AppHandle, status: Status) {
+    *app.state::<Control>().status.lock().unwrap() = status.clone();
+    crate::show_status(app, &status);
+    let _ = app.emit("status", status);
 }
 
 /// Shows `problem` in every window, or clears it.
@@ -48,65 +155,107 @@ pub fn report(app: &AppHandle, problem: Option<String>) {
     }
 }
 
-/// A language pack's manifest. Paths are absolute until packs are installed by the app.
+/// A language pack's manifest, with absolute paths.
 #[derive(Deserialize)]
 pub struct Pack {
     /// BCP 47 tag of the spoken language.
     lang: String,
+    /// Whether the script puts spaces between words.
+    #[serde(default)]
+    spaced: bool,
     /// The speech model, in sherpa-onnx's terms.
     speech_model: OfflineModelConfig,
     vad_model: String,
+    /// Names one of the analysers in `analyser`.
+    analyser: String,
     /// The analyser's dictionary.
     dictionary: String,
     translation: Option<translate::Config>,
 }
 
-impl Pack {
-    pub fn open(path: &str) -> Result<Self, Box<dyn Error>> {
-        let read =
-            || -> Result<Self, Box<dyn Error>> { Ok(serde_json::from_reader(File::open(path)?)?) };
-        read().map_err(|e| format!("Could not read the language pack {path}: {e}").into())
+/// The analysers built into the app, by the name a pack's manifest gives.
+fn analyser(pack: &Pack) -> Result<Box<dyn Analyzer>, Box<dyn Error>> {
+    match pack.analyser.as_str() {
+        "ja" => Ok(Box::new(lang_ja::Japanese::open(&pack.dictionary)?)),
+        name => Err(format!("this version of the app has no analyser called {name}").into()),
     }
+}
 
-    fn analyzer(&self) -> Result<Box<dyn Analyzer>, Box<dyn Error>> {
-        match self.lang.as_str() {
-            "ja" => Ok(Box::new(lang_ja::Japanese::open(&self.dictionary)?)),
-            lang => Err(format!("no analyser for {lang}").into()),
+impl Source {
+    /// The pack's name to show and its manifest.
+    fn open(&self, app: &AppHandle) -> Result<(String, Pack), Box<dyn Error>> {
+        match self {
+            Source::File(path) => {
+                let read = || -> Result<Pack, Box<dyn Error>> {
+                    Ok(serde_json::from_reader(File::open(path)?)?)
+                };
+                let pack =
+                    read().map_err(|e| format!("Could not read the language pack {path}: {e}"))?;
+                Ok((pack.lang.clone(), pack))
+            }
+            Source::Installed(pack) => {
+                let read = || -> Result<Pack, Box<dyn Error>> {
+                    let dir = crate::languages::dir(app)?;
+                    Ok(serde_json::from_value(packs::load(&pack.id, &dir)?)?)
+                };
+                let manifest = read()
+                    .map_err(|e| format!("Could not read the {} language pack: {e}", pack.name))?;
+                Ok((pack.name.clone(), manifest))
+            }
         }
     }
 }
 
-pub fn run(pack: Option<String>, app: AppHandle) -> Result<(), Box<dyn Error>> {
-    let pack = Pack::open(&pack.ok_or(
-        "No language pack. Start the app with the path to a pack manifest, or set PACK to it.",
-    )?)?;
-    let analyzer = pack
-        .analyzer()
-        .map_err(|e| format!("Could not load the language analyser: {e}"))?;
+/// Stops the translation thread with the pipeline, so that the next pack can load its
+/// model: llama.cpp allows one per process.
+struct Translations {
+    tx: Option<mpsc::Sender<(String, Caption, Instant)>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Translations {
+    fn drop(&mut self) {
+        self.tx = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// Runs `source` until `stop` is set.
+fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn Error>> {
+    let (name, pack) = source.open(app)?;
+    status(app, Status::Loading(name));
+    let analyzer =
+        analyser(&pack).map_err(|e| format!("Could not load the language analyser: {e}"))?;
     let mut transcriber = Transcriber::new(Config {
         model: pack.speech_model,
         vad_model: pack.vad_model,
     })
     .map_err(|e| format!("Could not load the speech model: {e}"))?;
 
-    let translations = pack.translation.map(|config| {
+    let mut translations = Translations {
+        tx: None,
+        thread: None,
+    };
+    if let Some(config) = pack.translation {
         let (tx, rx) = mpsc::channel();
         let app = app.clone();
-        std::thread::spawn(move || {
+        translations.tx = Some(tx);
+        translations.thread = Some(std::thread::spawn(move || {
             if let Err(e) = translate(config, rx, &app) {
                 report(&app, Some(format!("Translation stopped: {e}")));
             }
-        });
-        tx
-    });
+        }));
+    }
+    status(app, Status::Running);
 
     let control = app.state::<Control>();
-    let mut line = 0;
     let (tx, rx) = mpsc::channel();
     let mut capture = None;
     // Zeros received since capture started, until the first sound.
     let mut zeros = Some(0);
-    loop {
+    while !stop.load(Ordering::Relaxed) {
         if control.listening.load(Ordering::Relaxed) != capture.is_some() {
             capture = match capture {
                 Some(_) => None,
@@ -132,9 +281,9 @@ pub fn run(pack: Option<String>, app: AppHandle) -> Result<(), Box<dyn Error>> {
         if let Some(n) = zeros {
             if samples.iter().any(|&s| s != 0.0) {
                 zeros = None;
-                report(&app, None);
+                report(app, None);
             } else if n + samples.len() > SILENT {
-                report(&app, Some(NO_SOUND.into()));
+                report(app, Some(NO_SOUND.into()));
             } else {
                 zeros = Some(n + samples.len());
             }
@@ -149,8 +298,10 @@ pub fn run(pack: Option<String>, app: AppHandle) -> Result<(), Box<dyn Error>> {
                 Transcript::Final(text) => (text, true),
             };
             let tokens = analyzer.analyze(&text);
+            let line = control.line.load(Ordering::Relaxed);
             let caption = Caption {
                 lang: pack.lang.clone(),
+                spaced: pack.spaced,
                 line,
                 tokens,
                 translation: None,
@@ -171,13 +322,14 @@ pub fn run(pack: Option<String>, app: AppHandle) -> Result<(), Box<dyn Error>> {
                 }
                 history.push_back(caption.clone());
                 drop(history);
-                if let Some(tx) = &translations {
+                if let Some(tx) = &translations.tx {
                     let _ = tx.send((text, caption, Instant::now()));
                 }
-                line += 1;
+                control.line.fetch_add(1, Ordering::Relaxed);
             }
         }
     }
+    Ok(())
 }
 
 /// Translates finished lines as they come, skipping any that a newer one has overtaken.

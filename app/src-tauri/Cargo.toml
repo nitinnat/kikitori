@@ -13,6 +13,7 @@ tauri-build = { version = "2", features = [] }
 asr = { path = "../../crates/asr" }
 capture = { path = "../../crates/capture" }
 lang-ja = { path = "../../crates/lang-ja" }
+packs = { path = "../../crates/packs" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["tray-icon"] }
