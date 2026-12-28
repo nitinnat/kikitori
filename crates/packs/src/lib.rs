@@ -122,7 +122,7 @@ pub struct Member {
     pub size: u64,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize)]
 pub struct Progress {
     /// Index into the pack's `files`.
     pub file: usize,
@@ -136,7 +136,8 @@ pub struct Progress {
     pub all_total: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Stage {
     Download,
     Unpack,
@@ -146,6 +147,7 @@ pub enum Stage {
 pub enum Error {
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The server could not be reached or stopped answering.
     #[error(transparent)]
     Http(#[from] ureq::Error),
     #[error(transparent)]
@@ -210,13 +212,21 @@ pub fn install(
             all_total: pack.download_size() + archives(pack).map(|f| f.size).sum::<u64>(),
         },
     };
-    assemble(pack, dir, &mut tracker).map_err(|e| {
-        if cancel.load(Ordering::Relaxed) {
-            Error::Cancelled
-        } else {
-            e
-        }
+    assemble(pack, dir, &mut tracker).map_err(|e| match e {
+        _ if cancel.load(Ordering::Relaxed) => Error::Cancelled,
+        // A download that fails midway does so while reading, with an `io::Error`.
+        Error::Io(e) if e.get_ref().is_some_and(|e| e.is::<ureq::Error>()) => Error::Http(e.into()),
+        e => e,
     })
+}
+
+/// Bytes of `pack` already downloaded to `dir` by an install that did not finish.
+pub fn downloaded(pack: &Pack, dir: &Path) -> u64 {
+    let work = dir.join(PARTIAL).join(&pack.id);
+    pack.files
+        .iter()
+        .map(|f| fs::metadata(work.join(&f.sha256)).map_or(0, |m| m.len().min(f.size)))
+        .sum()
 }
 
 fn assemble(pack: &Pack, dir: &Path, tracker: &mut Tracker) -> Result<(), Error> {
@@ -225,13 +235,8 @@ fn assemble(pack: &Pack, dir: &Path, tracker: &mut Tracker) -> Result<(), Error>
     fs::create_dir_all(&work)?;
     let download = |file: &File| work.join(&file.sha256);
 
-    let have: u64 = pack
-        .files
-        .iter()
-        .map(|f| fs::metadata(download(f)).map_or(0, |m| m.len().min(f.size)))
-        .sum();
-    let needed =
-        pack.download_size() - have + archives(pack).map(File::installed_size).sum::<u64>();
+    let needed = pack.download_size() - downloaded(pack, dir)
+        + archives(pack).map(File::installed_size).sum::<u64>();
     let available = fs4::available_space(&work)?;
     if needed > available {
         return Err(Error::Space { needed, available });
@@ -380,7 +385,7 @@ fn fetch(
             tracker.at.all_done -= have;
             have = 0;
         }
-        let mut body = response.into_body().into_reader().take(file.size - have);
+        let mut body = Network(response.into_body().into_reader().take(file.size - have));
         copy(&mut body, &mut out, &mut hasher, tracker)?;
     }
 
@@ -508,6 +513,17 @@ impl Tracker<'_> {
         self.at.all_done += self.at.total - self.at.done;
         self.at.done = self.at.total;
         (self.report)(self.at);
+    }
+}
+
+/// Marks its read errors as the network's, so that `install` can tell them from the disk's.
+struct Network<R>(R);
+
+impl<R: Read> Read for Network<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0
+            .read(buf)
+            .map_err(|e| io::Error::other(ureq::Error::Io(e)))
     }
 }
 
