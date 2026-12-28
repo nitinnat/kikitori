@@ -1,7 +1,6 @@
 # drafts a release from a finished desktop run: checks every file against its checksum and joins the lists into one
 name: release
 on:
-  push: {branches: [release]} # TEMPORARY
   workflow_dispatch:
     inputs:
       run:
@@ -20,8 +19,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN: ${{ inputs.run || '52235562585' }}
-      TAG: ${{ inputs.tag || 'v0.1.0' }}
+      RUN: ${{ inputs.run }}
+      TAG: ${{ inputs.tag }}
     steps:
       - name: The run passed on every system and the tag matches its version
         run: |
@@ -50,7 +49,4 @@ jobs:
           [ "$(wc -l < SHA256SUMS)" = "$(ls | grep -cvE '^(SHA256SUMS|install\..*)$')" ]
           ls -l
       - name: Draft the release
-        run: |
-          gh api repos/$GH_REPO/releases -f tag_name=debug-draft -F draft=true -q .id || true
-          gh api repos/$GH_REPO/git/refs -f ref=refs/heads/debug-ref -f sha=$SHA -q .ref || true
-          gh release create "$TAG" --draft --target "$SHA" --title "Kikitori ${TAG#v}" --generate-notes release/*
+        run: gh release create "$TAG" --draft --target "$SHA" --title "Kikitori ${TAG#v}" --generate-notes release/*
