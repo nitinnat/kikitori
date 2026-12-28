@@ -140,12 +140,17 @@ struct Decoded {
 impl Decoded {
     /// The longest gap between tokens that is settled and at least `MIN_GAP`: the text
     /// before it, and the sample at which the rest of the line starts.
+    ///
+    /// The first token is timed at the start of the audio however late its word is spoken,
+    /// so the gap after it is no pause: a cut there ends the line after its first word and
+    /// starts the rest inside that word, which decodes as the word again.
     fn cut(&self, samples: usize) -> Option<(String, usize)> {
         let settled = samples as f32 / SAMPLE_RATE as f32 - UNSETTLED;
         let (i, gap) = self
             .tokens
             .windows(2)
             .enumerate()
+            .skip(1)
             .filter(|(_, pair)| pair[1].1 <= settled)
             .map(|(i, pair)| (i, pair[1].1 - pair[0].1))
             .max_by(|a, b| a.1.total_cmp(&b.1))?;
@@ -293,6 +298,8 @@ mod tests {
         assert!(tokens(&[0.5, 0.7, 0.9]).cut(3 * S).is_none());
         // The long gap ends too close to the end of the audio to trust.
         assert!(tokens(&[0.5, 0.7, 2.6]).cut(3 * S).is_none());
+        // The only long gap follows the first token.
+        assert!(tokens(&[0.0, 0.6, 0.8, 1.0]).cut(3 * S).is_none());
     }
 
     #[test]
