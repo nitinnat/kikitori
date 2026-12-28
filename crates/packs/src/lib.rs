@@ -245,6 +245,12 @@ fn assemble(pack: &Pack, dir: &Path, tracker: &mut Tracker) -> Result<(), Error>
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_per_read(Some(Duration::from_secs(30)))
+        // The system's trust store holds the CAs of networks that inspect TLS.
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                .build(),
+        )
         .build()
         .into();
     for (i, file) in pack.files.iter().enumerate() {
