@@ -1,0 +1,108 @@
+# builds the installable app on every system and checks the install scripts against it; creates no release
+name: desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, release] # TEMPORARY: release
+    paths: [app/**, crates/**, Cargo.lock, scripts/**, .cargo/**, .github/workflows/desktop.yml]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RUST_VERSION: "1.94"
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: mac-arm64, os: macos-15, bundles: dmg}
+          - {name: mac-x64, os: macos-15-intel, bundles: dmg}
+          - {name: windows-x64, os: windows-2025, bundles: nsis}
+          - {name: linux-x64, os: ubuntu-22.04, bundles: 'appimage,deb'}
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      # the install scripts fetch this run's own build from the runner itself
+      KIKITORI_URL: http://127.0.0.1:8099
+    steps:
+      - uses: actions/checkout@v7
+      # Tauri's Linux prerequisites (https://v2.tauri.app/start/prerequisites/), and ALSA for cpal.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev libasound2-dev
+      - run: rustup toolchain install $RUST_VERSION --profile minimal && rustup default $RUST_VERSION
+      - name: Package
+        working-directory: app/src-tauri
+        run: npx --yes @tauri-apps/cli@2.13.1 build --ci --bundles ${{ matrix.bundles }}
+      - name: Checksums and install script
+        run: |
+          mkdir dist && cd dist
+          shopt -s nullglob
+          mv ../app/src-tauri/target/release/bundle/*/*.{dmg,exe,AppImage,deb} .
+          $(command -v sha256sum || echo shasum -a 256) * | sed 's/ \*/  /' | tee SHA256SUMS
+          installer=${{ runner.os == 'Windows' && 'install.ps1' || 'install.sh' }}
+          sed "s#@RELEASES@#$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download#" ../scripts/$installer > $installer
+          ls -l
+      - name: Install, update and remove with install.sh
+        if: runner.os != 'Windows'
+        run: |
+          (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 2
+          if [ "$RUNNER_OS" = macOS ]; then
+            app="$HOME/Applications/Kikitori.app" data="$HOME/Library/Application Support/com.nitinnat.kikitori"
+          else
+            app="$HOME/.local/opt/kikitori" data="$HOME/.local/share/com.nitinnat.kikitori"
+          fi
+          mkdir -p "$data" && touch "$data/marker"
+          sh dist/install.sh
+          sh dist/install.sh
+          [ -d "$app" ]
+          if xattr -r "$app" 2>/dev/null | grep -q quarantine; then exit 1; fi
+          sh dist/install.sh --uninstall
+          [ ! -e "$app" ]
+          [ -e "$data/marker" ]
+          sh dist/install.sh
+          sh dist/install.sh --uninstall --delete-data
+          [ ! -e "$app" ]
+          [ ! -e "$data" ]
+      - name: Install, update and remove with install.ps1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $web = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', 'dist' -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $app = "$env:LOCALAPPDATA\Kikitori"
+          $data = "$env:APPDATA\com.nitinnat.kikitori"
+          $script = Get-Content dist\install.ps1 -Raw
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data\marker" ''
+          Invoke-Expression $script
+          Start-Sleep 3
+          Invoke-Expression $script
+          if (-not (Test-Path "$app\kikitori.exe")) { throw 'install.ps1 did not install the app' }
+          Write-Host "running: $((Get-Process kikitori -ErrorAction SilentlyContinue).Path)"
+          $marked = Get-ChildItem $app -Recurse -File | Where-Object { Get-Item $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }
+          if ($marked) { throw "$($marked.Count) installed files carry Zone.Identifier" }
+          Write-Host "Start menu: $((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Kikitori*.lnk).FullName)"
+          & ([scriptblock]::Create($script)) -Uninstall
+          if ((Test-Path "$app\kikitori.exe") -or -not (Test-Path "$data\marker")) { throw 'the uninstall left the app or took the data' }
+          Invoke-Expression $script
+          & ([scriptblock]::Create($script)) -Uninstall -DeleteData
+          if ((Test-Path "$app\kikitori.exe") -or (Test-Path $data)) { throw 'the uninstall left the app or the data' }
+          Stop-Process $web
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kikitori-${{ matrix.name }}
+          path: dist/
+          retention-days: 14
+          compression-level: 0
