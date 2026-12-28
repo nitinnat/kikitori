@@ -29,6 +29,11 @@ function render(next) {
     if (current?.line === next.line) clear();
     return;
   }
+  // The translation of a line in progress stays up until a newer one replaces it.
+  if (current?.line === next.line && next.translation == null && current.translation != null) {
+    next.translation = current.translation;
+    next.provisional = true;
+  }
   current = next;
   clearTimeout(hide);
   if (next.is_final) hide = setTimeout(clear, LINGER_MS);
@@ -44,6 +49,7 @@ function draw() {
   caption.hidden = !current || !view.captions;
   if (caption.hidden) return;
   translation.textContent = current.translation ?? "";
+  translation.classList.toggle("provisional", Boolean(current.provisional));
   // The caption grows upwards from the bottom, so it is too big once its top is cut off.
   let fit = 1;
   do {
@@ -120,6 +126,12 @@ document.getElementById("done").onclick = () => invoke("menu", { id: "move" });
 addEventListener("resize", draw);
 
 listen("caption", (event) => render(event.payload));
+listen("provisional", ({ payload: [line, text] }) => {
+  if (current?.line !== line || (current.is_final && !current.provisional)) return;
+  current.translation = text;
+  current.provisional = true;
+  draw();
+});
 listen("view", (event) => setView(event.payload));
 listen("problem", (event) => setProblem(event.payload));
 listen("status", (event) => setStatus(event.payload));
