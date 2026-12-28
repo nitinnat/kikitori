@@ -167,6 +167,35 @@ fn status(app: &AppHandle, status: Status) {
     let _ = app.emit("status", status);
 }
 
+/// The last finished line as text to paste: the script, its romanization and its translation.
+pub fn last_line(app: &AppHandle) -> Option<String> {
+    let control = app.state::<Control>();
+    let history = control.history.lock().unwrap();
+    let caption = history.back()?;
+    let join = |parts: Vec<&str>, between: &str| parts.join(between);
+    let script = join(
+        caption.tokens.iter().map(|t| t.surface.as_str()).collect(),
+        if caption.spaced { " " } else { "" },
+    );
+    let roman = join(
+        caption
+            .tokens
+            .iter()
+            .filter_map(|t| t.roman.as_deref())
+            .collect(),
+        " ",
+    );
+    let lines = [Some(script), Some(roman), caption.translation.clone()];
+    Some(
+        lines
+            .into_iter()
+            .flatten()
+            .filter(|l| !l.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+}
+
 /// Shows `problem` in every window, or clears it.
 pub fn report(app: &AppHandle, problem: Option<String>) {
     let control = app.state::<Control>();
@@ -289,6 +318,7 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
     let mut zeros = Some(0);
     // Characters of the line in progress when its translation was last asked for.
     let mut translated = 0;
+    let mut playing = None;
     while !stop.load(Ordering::Relaxed) {
         if control.listening.load(Ordering::Relaxed) != capture.is_some() {
             capture = match capture {
@@ -320,8 +350,14 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
             .chain(rx.try_iter())
             .flatten()
             .collect();
+        // A paused player sends nothing or zeros; the page keeps the last line up meanwhile.
+        let sound = samples.iter().any(|&s| s != 0.0);
+        if playing != Some(sound) {
+            playing = Some(sound);
+            app.emit("sound", sound)?;
+        }
         if let Some(n) = zeros {
-            if samples.iter().any(|&s| s != 0.0) {
+            if sound {
                 zeros = None;
                 report(app, None);
                 if !works {

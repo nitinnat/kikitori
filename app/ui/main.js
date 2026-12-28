@@ -20,6 +20,7 @@ const status = document.getElementById("status");
 let view = {};
 let current = null;
 let hide;
+let sound = true;
 
 function render(next) {
   if (current && next.line < current.line) return;
@@ -35,9 +36,14 @@ function render(next) {
     next.provisional = true;
   }
   current = next;
-  clearTimeout(hide);
-  if (next.is_final) hide = setTimeout(clear, LINGER_MS);
+  linger();
   draw();
+}
+
+// A finished line goes away after a while, but not while playback is paused.
+function linger() {
+  clearTimeout(hide);
+  if (current?.is_final && sound) hide = setTimeout(clear, LINGER_MS);
 }
 
 function clear() {
@@ -126,6 +132,10 @@ document.getElementById("done").onclick = () => invoke("menu", { id: "move" });
 addEventListener("resize", draw);
 
 listen("caption", (event) => render(event.payload));
+listen("sound", (event) => {
+  sound = event.payload;
+  linger();
+});
 listen("provisional", ({ payload: [line, text] }) => {
   if (current?.line !== line || (current.is_final && !current.provisional)) return;
   current.translation = text;
