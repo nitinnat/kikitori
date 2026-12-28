@@ -58,11 +58,13 @@
         "speech_model": {"nemo_ctc": {"model": "speech/model.int8.onnx"}, "tokens": "speech/tokens.txt", "num_threads": 4},
         "vad_model": "silero_vad.onnx",
         "analyser": "ja",
+        "spaced": false,
         "dictionary": "dictionary/system.dic",
         "translation": {
           "model": "translation/Rikai-Japanese-English-Translation-3.3B-alpha-Q4_K_M.gguf",
-          "prompt": "<|user|>Translate the following Japanese text into English.\n\n{line}</s><|assistant|>",
-          "max_tokens": 96
+          "prompt": "<|user|>Translate the following Japanese text into English.\n\n「{line}」</s><|assistant|>“",
+          "max_tokens": 96,
+          "stop": ["”"]
         }
       }
     }

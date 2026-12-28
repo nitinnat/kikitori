@@ -1,10 +1,11 @@
+mod languages;
 mod pipeline;
 mod settings;
 
 use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 
-use pipeline::Control;
+use pipeline::{Control, Source, Status};
 use serde::Serialize;
 use settings::{Settings, SIZES};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -19,14 +20,19 @@ use types::Caption;
 /// Turns captions on and off from any app.
 const SHORTCUT: &str = "CmdOrCtrl+Alt+Shift+C";
 
+/// Shown next to the tray icon while a pack's models load.
+const LOADING: &str = "Loading...";
+
 struct Shell {
     settings: Mutex<Settings>,
     moving: Mutex<bool>,
-    items: Items,
+    items: Mutex<Items>,
 }
 
 struct Items {
     captions: CheckMenuItem<Wry>,
+    /// One per installed pack, by id.
+    packs: Vec<(String, CheckMenuItem<Wry>)>,
     readings: CheckMenuItem<Wry>,
     roman: CheckMenuItem<Wry>,
     translation: CheckMenuItem<Wry>,
@@ -70,6 +76,11 @@ fn problem(control: tauri::State<Control>) -> Option<String> {
 }
 
 #[tauri::command]
+fn status(control: tauri::State<Control>) -> Status {
+    control.status.lock().unwrap().clone()
+}
+
+#[tauri::command]
 fn history(control: tauri::State<Control>) -> Vec<Caption> {
     control.history.lock().unwrap().iter().cloned().collect()
 }
@@ -93,21 +104,65 @@ fn choose(app: &AppHandle, id: &str) {
                 let mut moving = shell.moving.lock().unwrap();
                 *moving = !*moving;
             }
-            "history" => {
-                if let Err(e) = open_history(app) {
-                    eprintln!("history: {e}");
+            "history" | "languages" => {
+                drop(s);
+                if let Err(e) = open(app, id) {
+                    eprintln!("{id}: {e}");
                 }
                 return;
             }
-            "quit" => return app.exit(0),
-            id => match id.strip_prefix("size-").and_then(|i| i.parse().ok()) {
-                Some(i) => s.size = i,
-                None => return,
-            },
+            // Exiting with a model loaded trips an assertion in llama.cpp's Metal teardown.
+            "quit" => {
+                let app = app.clone();
+                return pipeline::start_after(&app.clone(), None, move || app.exit(0));
+            }
+            id => {
+                if let Some(id) = id.strip_prefix("pack:") {
+                    drop(s);
+                    if let Some(pack) = languages::installed(app).into_iter().find(|p| p.id == id) {
+                        choose_pack(app, pack);
+                    }
+                    return;
+                }
+                match id.strip_prefix("size-").and_then(|i| i.parse().ok()) {
+                    Some(i) => s.size = i,
+                    None => return,
+                }
+            }
         }
     }
     if let Err(e) = apply(app) {
         eprintln!("settings: {e}");
+    }
+}
+
+/// Runs an installed pack and remembers it.
+fn choose_pack(app: &AppHandle, pack: packs::Pack) {
+    app.state::<Shell>().settings.lock().unwrap().pack = Some(pack.id.clone());
+    pipeline::start(app, Some(Source::Installed(pack)));
+    if let Err(e) = apply(app) {
+        eprintln!("settings: {e}");
+    }
+    let _ = app.emit("languages", ());
+}
+
+/// Rebuilds the tray menu, after packs were installed or removed.
+fn refresh(app: &AppHandle) {
+    let rebuild = || -> tauri::Result<()> {
+        let (menu, items) = tray_menu(app)?;
+        app.tray_by_id("tray").unwrap().set_menu(Some(menu))?;
+        *app.state::<Shell>().items.lock().unwrap() = items;
+        apply(app)
+    };
+    if let Err(e) = rebuild() {
+        eprintln!("menu: {e}");
+    }
+}
+
+fn show_status(app: &AppHandle, status: &Status) {
+    let title = matches!(status, Status::Loading(_)).then_some(LOADING);
+    if let Err(e) = app.tray_by_id("tray").unwrap().set_title(title) {
+        eprintln!("tray: {e}");
     }
 }
 
@@ -119,13 +174,20 @@ fn apply(app: &AppHandle) -> tauri::Result<()> {
     if moving {
         let position = window.outer_position()?;
         let size = window.inner_size()?;
-        place(&window, Some((position.x, position.y, size.width, size.height)))?;
+        place(
+            &window,
+            Some((position.x, position.y, size.width, size.height)),
+        )?;
     }
     window.set_ignore_cursor_events(!moving)?;
     window.set_resizable(moving)?;
 
     let mut s = shell.settings.lock().unwrap();
-    let i = &shell.items;
+    let i = shell.items.lock().unwrap();
+    let source = app.state::<Control>().source.lock().unwrap().clone();
+    for (id, item) in &i.packs {
+        item.set_checked(source.as_ref().and_then(Source::id) == Some(id))?;
+    }
     i.captions.set_checked(s.captions)?;
     i.readings.set_checked(s.readings)?;
     i.roman.set_checked(s.roman)?;
@@ -142,7 +204,7 @@ fn apply(app: &AppHandle) -> tauri::Result<()> {
     let size = window.inner_size()?;
     s.frame = Some((position.x, position.y, size.width, size.height));
     s.save(app);
-    drop(s);
+    drop((s, i));
     app.emit("view", view(app))
 }
 
@@ -174,25 +236,41 @@ fn place(window: &WebviewWindow, frame: Option<(i32, i32, u32, u32)>) -> tauri::
     Ok(())
 }
 
-fn open_history(app: &AppHandle) -> tauri::Result<()> {
+/// Opens the window `label`, `history` or `languages`, or brings it to the front.
+fn open(app: &AppHandle, label: &str) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     app.show()?;
-    let window = match app.get_webview_window("history") {
+    let window = match app.get_webview_window(label) {
         Some(window) => window,
-        None => WebviewWindowBuilder::new(app, "history", WebviewUrl::App("history.html".into()))
-            .title("History")
-            .inner_size(560.0, 640.0)
-            .build()?,
+        None => {
+            let (title, width, height) = match label {
+                "history" => ("History", 560.0, 640.0),
+                _ => ("Languages", 640.0, 720.0),
+            };
+            WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("{label}.html").into()))
+                .title(title)
+                .inner_size(width, height)
+                .build()?
+        }
     };
     window.set_focus()
 }
 
-fn tray(app: &AppHandle) -> tauri::Result<Items> {
+fn tray_menu(app: &AppHandle) -> tauri::Result<(Menu<Wry>, Items)> {
     let check = |id: &str, text: &str, accelerator: Option<&str>| {
         CheckMenuItem::with_id(app, id, text, true, false, accelerator)
     };
     let items = Items {
         captions: check("captions", "Captions", Some(SHORTCUT))?,
+        packs: languages::installed(app)
+            .into_iter()
+            .map(|p| {
+                Ok((
+                    p.id.clone(),
+                    check(&format!("pack:{}", p.id), &p.name, None)?,
+                ))
+            })
+            .collect::<tauri::Result<_>>()?,
         readings: check("readings", "Readings", None)?,
         roman: check("roman", "Romanization", None)?,
         translation: check("translation", "Translation", None)?,
@@ -209,27 +287,25 @@ fn tray(app: &AppHandle) -> tauri::Result<Items> {
     }
     let menu = Menu::with_items(
         app,
-        &[
-            &items.captions,
-            &PredefinedMenuItem::separator(app)?,
-            &items.readings,
-            &items.roman,
-            &items.translation,
-            &sizes,
-            &PredefinedMenuItem::separator(app)?,
-            &items.moving,
-            &MenuItem::with_id(app, "history", "History", true, None::<&str>)?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
-        ],
+        &[&items.captions, &PredefinedMenuItem::separator(app)?],
     )?;
-    TrayIconBuilder::new()
-        .icon_templated(tauri::include_image!("icons/tray.png"))
-        .tooltip(&app.package_info().name)
-        .menu(&menu)
-        .on_menu_event(|app, event| choose(app, event.id.as_ref()))
-        .build(app)?;
-    Ok(items)
+    for (_, item) in &items.packs {
+        menu.append(item)?;
+    }
+    menu.append_items(&[
+        &MenuItem::with_id(app, "languages", "Languages...", true, None::<&str>)?,
+        &PredefinedMenuItem::separator(app)?,
+        &items.readings,
+        &items.roman,
+        &items.translation,
+        &sizes,
+        &PredefinedMenuItem::separator(app)?,
+        &items.moving,
+        &MenuItem::with_id(app, "history", "History", true, None::<&str>)?,
+        &PredefinedMenuItem::separator(app)?,
+        &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
+    ])?;
+    Ok((menu, items))
 }
 
 fn main() {
@@ -250,28 +326,53 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![get_view, problem, history, menu])
+        .invoke_handler(tauri::generate_handler![
+            get_view,
+            problem,
+            status,
+            history,
+            menu,
+            languages::languages,
+            languages::install,
+            languages::cancel,
+            languages::remove,
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
             let settings = Settings::load(&handle);
             place(&app.get_webview_window("main").unwrap(), settings.frame)?;
-            app.manage(Control::default());
+            let installed = languages::installed(&handle);
+            let source = match pack {
+                Some(path) => Some(Source::File(path)),
+                None => installed
+                    .iter()
+                    .find(|p| settings.pack.as_ref() == Some(&p.id))
+                    .or(installed.first())
+                    .cloned()
+                    .map(Source::Installed),
+            };
+            app.manage(Control::new(&handle));
+            app.manage(languages::Installs::default());
+            let (menu, items) = tray_menu(&handle)?;
+            TrayIconBuilder::with_id("tray")
+                .icon_templated(tauri::include_image!("icons/tray.png"))
+                .tooltip(&app.package_info().name)
+                .menu(&menu)
+                .on_menu_event(|app, event| choose(app, event.id.as_ref()))
+                .build(app)?;
             app.manage(Shell {
                 settings: Mutex::new(settings),
                 moving: Mutex::new(false),
-                items: tray(&handle)?,
+                items: Mutex::new(items),
             });
+            if source.is_none() {
+                open(&handle, "languages")?;
+            }
+            pipeline::start(&handle, source);
             apply(&handle)?;
 
             #[cfg(debug_assertions)]
             debug_hook(handle.clone());
-
-            std::thread::spawn(move || {
-                if let Err(e) = pipeline::run(pack, handle.clone()) {
-                    eprintln!("pipeline: {e}");
-                    pipeline::report(&handle, Some(e.to_string()));
-                }
-            });
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -285,12 +386,20 @@ fn main() {
     app.run(|_, _| {});
 }
 
-/// Reads menu item ids, or captions as JSON, from stdin, for driving the app from a script
-/// in debug builds.
+/// Reads menu item ids, captions as JSON, or `eval <window> <script>`, from stdin, for
+/// driving the app from a script in debug builds.
 #[cfg(debug_assertions)]
 fn debug_hook(app: AppHandle) {
     std::thread::spawn(move || {
         for line in std::io::stdin().lines().map_while(Result::ok) {
+            if let Some((label, script)) =
+                line.strip_prefix("eval ").and_then(|l| l.split_once(' '))
+            {
+                if let Some(window) = app.get_webview_window(label) {
+                    let _ = window.eval(script);
+                }
+                continue;
+            }
             match serde_json::from_str::<Caption>(&line) {
                 Ok(caption) => drop(app.emit("caption", caption)),
                 Err(_) => choose(&app, line.trim()),

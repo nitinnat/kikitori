@@ -1,3 +1,10 @@
+const TEXT = {
+  hint: "Drag to move. Drag an edge to resize.",
+  done: "Done",
+  loading: (name) => `Loading ${name}...`,
+  noPack: "No language is installed yet. Choose one under Languages... in the menu bar.",
+};
+
 // A finished line stays up this long unless the next one replaces it.
 const LINGER_MS = 4000;
 // Text shrinks down to this fraction of the chosen size before it would leave the window.
@@ -9,6 +16,7 @@ const caption = document.getElementById("caption");
 const lines = document.getElementById("lines");
 const translation = document.getElementById("translation");
 const problem = document.getElementById("problem");
+const status = document.getElementById("status");
 let view = {};
 let current = null;
 let hide;
@@ -46,12 +54,12 @@ function draw() {
 }
 
 // Script rows, each followed by the romanization of its own tokens.
-function layout({ lang, tokens }) {
+function layout({ lang, spaced, tokens }) {
   const script = document.createElement("div");
   script.className = "script";
   script.lang = lang;
   const rubies = tokens.map(ruby);
-  script.append(...rubies);
+  script.append(...words(rubies, spaced));
   lines.replaceChildren(script);
   if (!view.roman) return;
 
@@ -68,7 +76,7 @@ function layout({ lang, tokens }) {
       const script = document.createElement("div");
       script.className = "script";
       script.lang = lang;
-      script.append(...row.map((i) => rubies[i]));
+      script.append(...words(row.map((i) => rubies[i]), spaced));
       const roman = document.createElement("div");
       roman.className = "roman";
       for (const i of row) {
@@ -93,6 +101,11 @@ function setView(next) {
   draw();
 }
 
+function setStatus({ state, name }) {
+  status.textContent = { loading: TEXT.loading(name), no_pack: TEXT.noPack }[state] ?? "";
+  status.hidden = !status.textContent;
+}
+
 function setProblem(text) {
   problem.textContent = text ?? "";
   problem.hidden = !text;
@@ -109,5 +122,8 @@ addEventListener("resize", draw);
 listen("caption", (event) => render(event.payload));
 listen("view", (event) => setView(event.payload));
 listen("problem", (event) => setProblem(event.payload));
+listen("status", (event) => setStatus(event.payload));
+fillText(TEXT);
 invoke("get_view").then(setView);
 invoke("problem").then(setProblem);
+invoke("status").then(setStatus);
