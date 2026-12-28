@@ -3,3 +3,14 @@ name = "kikitori-bakeoff"
 version = "0"
 requires-python = ">=3.12,<3.14"
 dependencies = ["sherpa-onnx", "numpy", "soundfile", "jiwer"]
+
+[dependency-groups]
+translate = ["ctranslate2", "sentencepiece", "llama-cpp-python", "huggingface-hub", "jinja2"]
+
+[tool.uv.sources]
+llama-cpp-python = { index = "llama-cpp-metal", marker = "sys_platform == 'darwin'" }
+
+[[tool.uv.index]]
+name = "llama-cpp-metal"
+url = "https://abetlen.github.io/llama-cpp-python/whl/metal"
+explicit = true
