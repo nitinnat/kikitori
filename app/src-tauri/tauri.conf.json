@@ -23,6 +23,7 @@
         "focus": false,
         "focusable": false
       }
-    ]
+    ],
+    "withGlobalTauri": true
   }
 }

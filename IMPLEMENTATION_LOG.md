@@ -2,7 +2,24 @@
 
 ## State (2026-12-27)
 
-The speech-recognition benchmark (`bakeoff/`), the system-audio capture crate for macOS (`crates/capture`) and an overlay window prototype (`app/`). Nothing connects them yet.
+The pipeline runs end to end on macOS: system audio, speech recognition, Japanese analysis, overlay. Played 30 s of anime through the speakers and the app produced the Japanese lines with readings and romaji. Translation is not wired in yet (issue #11).
+
+Run it:
+
+```sh
+cd app/src-tauri
+cargo run --release -- /path/to/ja.json
+```
+
+`ja.json` is a language-pack manifest (`Pack` in `app/src-tauri/src/pipeline.rs`): `lang`, `speech_model` (sherpa-onnx offline model config), `vad_model`, `dictionary`. Paths are absolute for now; a local one lives in `bakeoff/models/ja.json`, uncommitted. The dictionary must be vibrato's `unidic-cwj-3_1_1+compact` build; the `bccwj ... extracted` build has no readings and silently drops kanji words from the romaji. The app prints each finished line and its romaji to stdout. Quit with `pkill -x overlay`.
+
+Open problems, most important first:
+
+- Fast dialogue merges into one long line, which is too long for the overlay and slows decoding (issue #17).
+- Character names not in the dictionary get wrong readings (issue #14).
+- No translation yet (issue #11).
+- Packs are hand-written manifests; nothing downloads models.
+- Nothing has been built or run on Windows or Linux (issue #19).
 
 ## Decisions
 
@@ -99,6 +116,16 @@ Checked on macOS 26.4 (M5 Pro, built-in display):
 - All of this is window-server state, not pixels: the session had no Screen Recording or Accessibility permission, so there is no screenshot and no real click was sent.
 - `macOSPrivateApi` and the `macos-private-api` feature are not needed for transparency since Tauri 2.12.1.
 - `Cargo.lock` holds `cargo-platform` at 0.3.3 because 0.3.5 needs Rust 1.97 and the machine has 1.94.
+
+## Speech recognition crate
+
+`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown; one last decode gives the final text. A line can end at a 0.1 s pause once it is 5 s long and is split at 15 s. Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
+
+On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 matched one caption, 78 merged two to six captions, 43 captions got no line (mostly gasps and effects, some speech under music), and the ending song came out as 13 garbled lines. Final text arrived a median 0.59 s after speech ended, measured while other builds were running.
+
+## Japanese analyser
+
+`crates/lang-ja`: vibrato with UniDic 3.1.1 (code MIT or Apache-2.0, dictionary BSD-3; the pack must ship the dictionary's `BSD` and `NOTICE` files). 24 MB download, 252 MB unpacked, loaded from a path. Verbs and adjectives are merged with their endings, particles stay separate, romaji is modified Hepburn with macrons, numbers and common counters are read by rule. 0.1 ms per line. On the 304 anime lines, 15 had an error of ours, mostly the names 千空 and 大樹. Tests need `JA_DICT=path/to/system.dic`.
 
 ## Not tested
 
