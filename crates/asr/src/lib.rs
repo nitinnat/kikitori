@@ -118,7 +118,11 @@ impl Transcriber {
                     .get_result()
                     .map(|r| Decoded {
                         text: r.text,
-                        tokens: r.tokens.into_iter().zip(r.timestamps.unwrap_or_default()).collect(),
+                        tokens: r
+                            .tokens
+                            .into_iter()
+                            .zip(r.timestamps.unwrap_or_default())
+                            .collect(),
                     })
                     .unwrap_or_default()
             },

@@ -3,7 +3,9 @@ mod pipeline;
 use tauri::{Manager, PhysicalPosition};
 
 fn main() {
-    let pack = std::env::args().nth(1).expect("usage: overlay <language-pack.json>");
+    let pack = std::env::args()
+        .nth(1)
+        .expect("usage: overlay <language-pack.json>");
     let pack = pipeline::Pack::open(&pack).expect("language pack");
 
     #[allow(unused_mut)]
