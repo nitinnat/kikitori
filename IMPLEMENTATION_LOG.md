@@ -21,7 +21,7 @@ uv run --no-project --with cmake -- target/tauri-cli/bin/cargo-tauri build --bun
 open target/release/bundle/macos/Kikitori.app
 ```
 
-Packs are installed in `<app data dir>/packs` (`~/Library/Application Support/dev.overlay.prototype/packs` on macOS). A manifest given as the first argument or in `PACK` overrides them; it is the `manifest` of a catalogue entry with absolute paths (`cargo run -p packs --example pack -- manifest ja-en <dir>` prints one). The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number.
+Packs are installed in `<app data dir>/packs` (`~/Library/Application Support/com.nitinnat.kikitori/packs` on macOS). A manifest given as the first argument or in `PACK` overrides them; it is the `manifest` of a catalogue entry with absolute paths (`cargo run -p packs --example pack -- manifest ja-en <dir>` prints one). The app prints each finished line, its romaji and, when it arrives, its translation with the delay after the line, all prefixed with the line number.
 
 Open problems, most important first:
 
