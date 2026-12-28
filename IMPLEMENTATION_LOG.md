@@ -166,6 +166,16 @@ On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 match
 
 `crates/lang-ja`: vibrato with UniDic 3.1.1 (code MIT or Apache-2.0, dictionary BSD-3; the pack must ship the dictionary's `BSD` and `NOTICE` files). 24 MB download, 252 MB unpacked, loaded from a path. Verbs and adjectives are merged with their endings, particles stay separate, romaji is modified Hepburn with macrons, numbers and common counters are read by rule. 0.1 ms per line. On the 304 anime lines, 15 had an error of ours, mostly the names 千空 and 大樹. Tests need `JA_DICT=path/to/system.dic`.
 
+## Language packs
+
+`packs/catalogue.json` lists the packs; `crates/packs` lists, installs, removes and loads them. An entry has the languages, a version, the files (URL, size, SHA-256, licence, attribution to show, purpose; an archive names the members to keep) and the manifest the app loads, with paths relative to the pack. `packs::load` makes every string equal to an installed path absolute, so the crate knows nothing of the manifest's shape. The manifest is today's `Pack` shape plus `analyser`, which the app does not read yet.
+
+- **Install:** downloads go to `<dir>/.partial/<id>/<sha256>` and resume with a range request; archives (`.tar.bz2`, `.tar.xz`, `.tar.zst`, `.zst` members) unpack in pure Rust; the finished pack is renamed to `<dir>/<id>`, so it is all there or absent. Free space is checked first; a lock file stops two installs or removals of one pack overlapping.
+- **Dependencies:** `ureq` 3 (blocking, no async runtime, rustls with aws-lc-rs, the same on all three systems), `bzip2` (pure-Rust backend), `lzma-rust2`, `ruzstd`, `tar`, `sha2`, `fs4` for free space. All permissive: MIT, Apache-2.0, ISC, BSD-3-Clause, the bzip2 licence (`libbz2-rs-sys`) and CDLA-Permissive-2.0 (`webpki-roots`, the CA list).
+- **Japanese pack `ja-en`:** 2.58 GB download, 2.98 GB installed. Parakeet int8 (CC-BY-4.0, NVIDIA via sherpa-onnx), Silero VAD (MIT), vibrato UniDic 3.1.1 compact from vibrato v0.5.0 (BSD-3-Clause), Rikai 3.3B Q4_K_M at a pinned Hugging Face commit (MIT, from CAT-Translate-3.3b, MIT). Checksums are GitHub's release digests and Hugging Face's LFS hash, matched by the downloads.
+- **Verified (M5 Pro):** a full install took 82 s. A second install killed with SIGKILL halfway through the 2 GB model (33 s) resumed from 1.0 GB and finished in 39 s; every unpacked file matched the hand-downloaded copies byte for byte. With `pack manifest`'s output, the `asr` `wav` example transcribed the model's Japanese test clips, `lang-ja`'s `analyze` gave romaji and `translate`'s `lines` translated them.
+- **Not done:** the app does not use the crate yet; no catalogue updates beyond what ships with the app; replacing a pack while the app has its files open is untested and will likely fail on Windows.
+
 ## Not tested
 
 - Continuous anime audio, where the voice detector has to find the line boundaries itself, and more than one show.

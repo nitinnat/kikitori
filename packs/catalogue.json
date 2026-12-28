@@ -1,0 +1,70 @@
+{
+  "packs": [
+    {
+      "id": "ja-en",
+      "lang": "ja",
+      "target": "en",
+      "name": "Japanese",
+      "version": "1",
+      "files": [
+        {
+          "purpose": "Speech recognition model",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8.tar.bz2",
+          "size": 489184595,
+          "sha256": "13ee279abd77f397022a67d0f80ce6a28ce22c60e95c94dbf60b5d13ca948a1c",
+          "licence": "CC-BY-4.0",
+          "attribution": "parakeet-tdt_ctc-0.6b-ja by NVIDIA (https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Converted to ONNX and quantised to int8 by the sherpa-onnx project (https://github.com/k2-fsa/sherpa-onnx).",
+          "extract": [
+            {"from": "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8/model.int8.onnx", "to": "speech/model.int8.onnx", "size": 42583697},
+            {"from": "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8/model.int8.weights", "to": "speech/model.int8.weights", "size": 613077764},
+            {"from": "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8/ort.config", "to": "speech/ort.config", "size": 43},
+            {"from": "sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8/tokens.txt", "to": "speech/tokens.txt", "size": 28557}
+          ]
+        },
+        {
+          "purpose": "Voice detector",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+          "size": 643854,
+          "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+          "licence": "MIT",
+          "attribution": "Silero VAD, Copyright (c) 2020-present Silero Team, MIT License (https://github.com/snakers4/silero-vad).",
+          "path": "silero_vad.onnx"
+        },
+        {
+          "purpose": "Dictionary for word splitting and readings",
+          "url": "https://github.com/daac-tools/vibrato/releases/download/v0.5.0/unidic-cwj-3_1_1%2Bcompact.tar.xz",
+          "size": 23504608,
+          "sha256": "9bd032f29424daaf90a92d2835961b2f3a3c0a4cf15e2092c63cd356c2e9b4d2",
+          "licence": "BSD-3-Clause",
+          "attribution": "UniDic 3.1.1 (https://clrd.ninjal.ac.jp/unidic/), Copyright (c) 2011-2021 The UniDic Consortium, compiled for vibrato (https://github.com/daac-tools/vibrato), Copyright (c) 2023 LegalOn Technologies, Inc., under the BSD 3-Clause licence in the pack's dictionary/BSD file. See also dictionary/NOTICE.",
+          "extract": [
+            {"from": "unidic-cwj-3_1_1+compact/system.dic.zst", "to": "dictionary/system.dic", "size": 252378785},
+            {"from": "unidic-cwj-3_1_1+compact/BSD", "to": "dictionary/BSD", "size": 1562},
+            {"from": "unidic-cwj-3_1_1+compact/NOTICE", "to": "dictionary/NOTICE", "size": 259}
+          ]
+        },
+        {
+          "purpose": "Translation model",
+          "url": "https://huggingface.co/rikai-translate/Rikai-Japanese-English-Translation-3.3B-alpha-GGUF/resolve/081f03f22f4d6189709beadd84bb00a17723af38/Rikai-Japanese-English-Translation-3.3B-alpha-Q4_K_M.gguf",
+          "size": 2066387808,
+          "sha256": "83afcdc85d71c39062d4507648b02595178998cd8c143285750cba2c00e4fa8d",
+          "licence": "MIT",
+          "attribution": "Rikai-Japanese-English-Translation-3.3B-alpha by rikai-translate (https://huggingface.co/rikai-translate/Rikai-Japanese-English-Translation-3.3B-alpha), MIT License. Fine-tuned from CAT-Translate-3.3b, Copyright (c) 2026 CyberAgent AI Lab, MIT License (https://huggingface.co/cyberagent/CAT-Translate-3.3b), which is built on sarashina2.2-3b by SB Intuitions, MIT License (https://huggingface.co/sbintuitions/sarashina2.2-3b).",
+          "path": "translation/Rikai-Japanese-English-Translation-3.3B-alpha-Q4_K_M.gguf"
+        }
+      ],
+      "manifest": {
+        "lang": "ja",
+        "speech_model": {"nemo_ctc": {"model": "speech/model.int8.onnx"}, "tokens": "speech/tokens.txt", "num_threads": 4},
+        "vad_model": "silero_vad.onnx",
+        "analyser": "ja",
+        "dictionary": "dictionary/system.dic",
+        "translation": {
+          "model": "translation/Rikai-Japanese-English-Translation-3.3B-alpha-Q4_K_M.gguf",
+          "prompt": "<|user|>Translate the following Japanese text into English.\n\n{line}</s><|assistant|>",
+          "max_tokens": 96
+        }
+      }
+    }
+  ]
+}
