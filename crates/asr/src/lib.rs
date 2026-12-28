@@ -1,7 +1,7 @@
 //! Speech recognition: 16 kHz mono audio in, lines of text out.
 //!
 //! A voice detector finds where each line starts and ends. While a line is in progress
-//! the offline model decodes the whole line so far every 0.3 s of new audio, and only
+//! the offline model decodes the whole line so far every 0.15 s of new audio, and only
 //! the prefix two consecutive decodes agree on is shown, once it is no shorter than the
 //! text already shown. When the line ends, one last decode gives the final text.
 
@@ -17,9 +17,9 @@ pub const SAMPLE_RATE: usize = 16_000;
 
 /// Samples per voice-detector step; the only size Silero accepts at 16 kHz.
 const WINDOW: usize = 512;
-const MIN_SPEECH: f32 = 0.25;
+const MIN_SPEECH: f32 = 0.1;
 const END_SILENCE: f32 = 0.15;
-const PARTIAL_EVERY: usize = SAMPLE_RATE * 3 / 10;
+const PARTIAL_EVERY: usize = SAMPLE_RATE * 15 / 100;
 /// Past this the detector itself ends a line at a shorter pause than usual.
 const SOFT_MAX_LINE: f32 = 3.0;
 /// The detector does not always notice such a pause, so past the same length a line is
@@ -29,9 +29,9 @@ const MIN_GAP: f32 = 0.48;
 const UNSETTLED: f32 = 0.6;
 /// Past this a line is split even if nobody stops talking, so decodes stay cheap.
 const MAX_LINE: usize = 15 * SAMPLE_RATE;
-/// Audio kept from before the window in which the detector reports speech, since it
-/// reports it only after `MIN_SPEECH` of it.
-const LOOKBACK: usize = WINDOW + (MIN_SPEECH * SAMPLE_RATE as f32) as usize;
+/// Audio kept from before the window in which the detector reports speech. It reports
+/// late by more than `MIN_SPEECH`: with less than this the first syllable of a line is lost.
+const LOOKBACK: usize = WINDOW + SAMPLE_RATE / 4;
 
 pub struct Config {
     /// The offline model and its files, in sherpa-onnx's terms, so a language pack can
@@ -335,7 +335,8 @@ mod tests {
     fn a_line_runs_from_speech_start_until_the_detector_ends_it() {
         let (start, end) = (S, 3 * S);
         let end_silence = (END_SILENCE * S as f32) as usize;
-        let detected = start + (MIN_SPEECH * S as f32) as usize..end + end_silence;
+        let detected_from = start + (MIN_SPEECH * S as f32) as usize;
+        let detected = detected_from..end + end_silence;
         let (events, decodes, splits) = run(5 * S, 333, detected, |_| "x".into());
         assert_eq!(splits, 0);
         assert_eq!(events.last(), Some(&Transcript::Final("x".into())));
@@ -349,7 +350,8 @@ mod tests {
         // The detector sees whole windows, so boundaries are a window or two off.
         let line = decodes.last().unwrap();
         let first = line[0] as usize;
-        assert!(first.abs_diff(start) <= 2 * WINDOW, "{first}");
+        let kept = detected_from + WINDOW - LOOKBACK;
+        assert!(first.abs_diff(kept) <= 2 * WINDOW, "{first}");
         let last = line[line.len() - 1] as usize;
         assert!(last.abs_diff(end + end_silence) <= 2 * WINDOW, "{last}");
     }
@@ -358,8 +360,8 @@ mod tests {
     fn decodes_every_partial_interval_and_skips_when_fed_late() {
         let speech = S..4 * S;
         let (_, paced, _) = run(5 * S, S / 10, speech.clone(), |_| "x".into());
-        // 3 s of speech re-decoded every 0.3 s, plus the final.
-        assert!((10..=12).contains(&paced.len()), "{}", paced.len());
+        // 3 s of speech in 0.1 s chunks is re-decoded on every second chunk, plus the final.
+        assert!((15..=17).contains(&paced.len()), "{}", paced.len());
         let (_, late, _) = run(5 * S, S, speech, |_| "x".into());
         assert!(late.len() <= 5, "{}", late.len());
     }
