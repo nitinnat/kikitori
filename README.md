@@ -2,7 +2,9 @@
 
 <h1 align="center">Kikitori</h1>
 
-<p align="center"><strong>Live Japanese captions for language learners, made from whatever your computer is playing: the original script with furigana above the kanji, the romaji, and an English translation, for every line as it is spoken. No subtitles needed, and it runs offline on your own computer.</strong></p>
+<p align="center"><strong>Live captions for learning a language from whatever your computer is playing: every line in its own script, with how to read it, how to say it in Latin letters, and what it means. No subtitles needed, and it runs offline on your own computer.</strong></p>
+
+<p align="center">Japanese is available today, with furigana, romaji and English.</p>
 
 <p align="center">
   <a href="https://github.com/nitinnat/kikitori/releases/latest"><img src="https://img.shields.io/github/v/release/nitinnat/kikitori" alt="Latest release"></a>
@@ -35,7 +37,7 @@ curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install
 irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1 | iex
 ```
 
-It installs for you alone, with no administrator password, and opens the app. On first run the app offers to download a language: Japanese to English is the only one so far, a 2.6 GB download that takes 3.0 GB on disk. After that it needs no internet connection.
+It installs for you alone, with no administrator password, and opens the app. On first run the app offers to download a language. Japanese (with English translations) is the one available so far: a 2.6 GB download that takes 3.0 GB on disk. After that it needs no internet connection.
 
 Runs on macOS 14.2 or later (Apple silicon or Intel), 64-bit Windows, and 64-bit Linux with PulseAudio or PipeWire. The Mac version is the one in real use; the Windows and Linux versions are new and have not been tried on a real machine yet. The app is not signed with a paid Apple or Microsoft certificate; [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download a file from the [releases page](https://github.com/nitinnat/kikitori/releases/latest) instead.
 
@@ -45,9 +47,9 @@ Subtitles are made for watching: they give you the meaning in your own language,
 
 | | A video's own subtitles | Kikitori |
 |---|---|---|
-| What you see | Usually one track at a time: the Japanese or a translation | The Japanese as it is written, furigana above the kanji, romaji, and English, together for the same line |
-| Where it works | Videos that come with subtitles | Anything your computer plays, in any app: videos without Japanese subtitles, live streams, a browser, a media player |
-| For study | Pause and rewind in the player | History of recent lines, the last line stays up while you pause, copy a line, hide the romaji or translation once you don't need it |
+| What you see | Usually one track at a time: the original language or a translation | The line as it is written, the reading above the hard characters, the romanization, and the translation, together for the same line |
+| Where it works | Videos that come with subtitles | Anything your computer plays, in any app: videos with no subtitles in the language spoken, live streams, a browser, a media player |
+| For study | Pause and rewind in the player | History of recent lines, the last line stays up while you pause, copy a line, hide the romanization or translation once you don't need it |
 | Accuracy | Written by people, so more accurate | Speech recognition, so it mishears things, especially names and speech under music |
 
 Everything runs on your computer, with no account. No audio or text is sent anywhere, and no audio or captions are saved.
@@ -58,7 +60,7 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
   <tr>
     <td width="33%" valign="top">
       <img src="docs/screenshots/captions.jpg" alt="A caption in three lines: Japanese with furigana above the kanji, romaji, and English">
-      <strong>Script, reading, meaning.</strong> Each line in Japanese with furigana above the kanji, then the romaji, then the English. The translation starts to appear, dimmed, while the line is still being spoken.
+      <strong>Script, reading, meaning.</strong> Each line as it is written, with the reading above the hard characters, then the romanization, then the translation. For Japanese that is furigana above the kanji, romaji, and English. The translation starts to appear, dimmed, while the line is still being spoken.
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/any-video.jpg" alt="A browser playing a video with a Kikitori caption below it">
@@ -66,7 +68,7 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
     </td>
     <td width="33%" valign="top">
       <img src="docs/screenshots/history.jpg" alt="The History window listing recent lines with furigana, romaji and translations">
-      <strong>History.</strong> The last 200 lines, with furigana, romaji and translations, for the sentence that went by too fast. Pause the video and the last line stays on screen. Kept in memory only.
+      <strong>History.</strong> The last 200 lines, with readings, romanization and translations, for the sentence that went by too fast. Pause the video and the last line stays on screen. Kept in memory only.
     </td>
   </tr>
   <tr>
@@ -89,15 +91,15 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
 
 Kikitori lives in the menu bar on a Mac, with no Dock icon, and in the system tray on Windows and Linux.
 
-1. **Start it** from Applications, the Start menu or your app launcher. The first time, choose **Download** in the Languages window and wait for the Japanese pack. On a Mac, choose **Allow** when it asks to record system audio.
-2. **Play something** in Japanese, in any app. Captions appear at the bottom of the screen while there is speech.
+1. **Start it** from Applications, the Start menu or your app launcher. The first time, choose **Download** in the Languages window and wait for the language to download. On a Mac, choose **Allow** when it asks to record system audio.
+2. **Play something** in that language, in any app. Captions appear at the bottom of the screen while there is speech.
 3. **Use the menu** (the Kikitori icon in the menu bar or tray):
    - **Captions** turns captions on and off. The keyboard shortcut is Cmd+Option+Shift+C on a Mac and Ctrl+Alt+Shift+C on Windows and Linux, and works from any app.
-   - **Readings**, **Romanization** and **Translation** show or hide the furigana, the romaji and the English.
+   - **Readings**, **Romanization** and **Translation** show or hide the readings above the script, the romanization and the translation.
    - **Text size**: Small, Medium, Large or Extra large.
    - **Move caption** lets you drag the caption anywhere and drag its edges to resize it. Choose **Done** when it is where you want it; the place is remembered.
    - **History** opens the recent lines.
-   - **Copy last line** puts the last line's Japanese, romaji and English on the clipboard.
+   - **Copy last line** puts the last line's script, romanization and translation on the clipboard.
    - **Languages...** downloads, updates or removes language packs.
    - **Quit** closes the app.
 
@@ -122,14 +124,14 @@ This keeps your settings and language packs in case you come back. Add `--delete
 - **macOS asks to record system audio.** Choose Allow; Kikitori needs the sound your computer plays to make captions. macOS may ask again after an update.
 - **"Nothing has been heard yet."** The app has received only silence. If something is playing, macOS is probably withholding the sound: open System Settings, Privacy & Security, Screen & System Audio Recording, allow Kikitori, then quit and reopen it. On Windows and Linux, check that the app may record system audio.
 - **Captions appear for other sounds.** Kikitori hears everything the computer plays, including other tabs, music, calls and notification sounds. Pause the other sound, or turn **Captions** off when you are not watching.
-- **"No language is installed yet."** Choose **Languages...** in the menu and download Japanese.
+- **"No language is installed yet."** Choose **Languages...** in the menu and download one.
 - **The download stopped.** Choose **Resume download** or **Try again** in the Languages window; it continues where it stopped, also after quitting.
 - **Nothing shows during songs or loud music.** Speech under music or sound effects is often missed, and song lyrics come out garbled.
 - **Windows refuses to start it.** Windows 11 with Smart App Control turned on blocks apps that are not signed, however they were installed. See [docs/install.md](docs/install.md).
 
 ## How well it works
 
-Clear speech such as narration, vlogs and read sentences comes out mostly right. Anime with music and effects is harder: expect roughly one character in five to be wrong, character names to be misheard, and the translation to carry every recognition mistake with it. The English shown while a line is still being spoken is a first guess and can change, because Japanese puts the verb at the end. Treat it as a listening aid, not as a transcript. Copy-protected video, such as some streaming services, has not been tested.
+These notes are for Japanese, the language available today. Clear speech such as narration, vlogs and read sentences comes out mostly right. Anime with music and effects is harder: expect roughly one character in five to be wrong, character names to be misheard, and the translation to carry every recognition mistake with it. The translation shown while a line is still being spoken is a first guess and can change, because Japanese puts the verb at the end. Treat it as a listening aid, not as a transcript. Copy-protected video, such as some streaming services, has not been tested.
 
 ## How it works
 
@@ -138,8 +140,8 @@ Clear speech such as narration, vlogs and read sentences comes out mostly right.
 | App | Tauri 2, a Rust core with plain HTML pages |
 | Capturing the sound | Core Audio on macOS, WASAPI on Windows, PulseAudio or PipeWire on Linux |
 | Speech recognition | sherpa-onnx running NVIDIA Parakeet TDT-CTC 0.6B (Japanese), with the Silero voice detector |
-| Furigana and romaji | vibrato with the UniDic dictionary |
-| Translation | llama.cpp running Rikai 3.3B |
+| Readings and romanization (Japanese) | vibrato with the UniDic dictionary |
+| Translation (Japanese to English) | llama.cpp running Rikai 3.3B |
 
 All of it runs on your computer. To build it from source, see [docs/install.md](docs/install.md).
 
