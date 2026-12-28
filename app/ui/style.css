@@ -120,3 +120,8 @@ rt {
 [hidden] {
   display: none !important;
 }
+
+/* A translation of a line that is still being spoken, which the finished line replaces. */
+#translation.provisional {
+  opacity: 0.65;
+}

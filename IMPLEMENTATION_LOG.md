@@ -157,7 +157,7 @@ What is proven where:
 
 ## Speech recognition crate
 
-`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.3 s; only the prefix two decodes agree on is shown, and never less than is already on screen (a shorter agreement waits); one last decode gives the final text. Three rules end a line: 0.15 s of silence; the detector's own long-line rule (after 3 s it ends the line at a 0.1 s pause); and, also after 3 s, a cut at the longest gap between recognized tokens if that gap is at least 0.48 s. A line is split at 15 s whatever happens.
+`crates/asr`: `Transcriber::push(samples)` returns `Transcript` events. A Silero voice detector finds lines; the line so far is decoded about every 0.15 s; only the prefix two decodes agree on is shown, and never less than is already on screen (a shorter agreement waits); one last decode gives the final text. Three rules end a line: 0.15 s of silence; the detector's own long-line rule (after 3 s it ends the line at a 0.1 s pause); and, also after 3 s, a cut at the longest gap between recognized tokens if that gap is at least 0.48 s. A line is split at 15 s whatever happens.
 
 The third rule exists because the detector's behaviour depends on how the audio happens to start: the same 30 s clip gave 8 lines or 3 depending on a few seconds of lead-in, and in the app it merged up to 14 s of dialogue into one caption. With all three rules, the first 400 s of the Dr. STONE episode (92 captions) gives 94 lines, 2 over 25 characters, longest 39, at 23.1% character errors (65 lines, 11 over 25, longest 50, 22.2% with the original 0.3 s and 5 s settings). Turning the detector's long-line rule off and relying on the token-gap cut alone was worse (35.6% errors): short leftovers after a cut often decode to nothing.
 
@@ -166,6 +166,15 @@ The gap after a line's first token is never a cut: that token is always timed at
 Uses the official `sherpa-onnx` crate, which downloads a prebuilt static library at build time.
 
 On the whole Dr. STONE episode (326 caption lines) it found 238 lines: 147 matched one caption, 78 merged two to six captions, 43 captions got no line (mostly gasps and effects, some speech under music), and the ending song came out as 13 garbled lines. Final text arrived a median 0.59 s after speech ended, measured while other builds were running.
+
+### Delay
+
+Where the time goes, measured in the app on anime audio: a decode costs about 40 ms plus 60 ms per second of line with 4 threads (a third less with 8), text is shown only once two decodes agree, and the translation used to start only when the line had ended, so English arrived after a 3 s line was over.
+
+- A line starts after 0.1 s of speech (was 0.25 s), is decoded every 0.15 s (was 0.3 s), and the app gives the recognizer up to 8 threads. First text went from 0.71 s to 0.62 s after a caption's start on the first 400 s of the test episode, at 21.8% character errors; rewritten characters rose from 0.09 to 0.27 per final character.
+- The line in progress is translated again each time it grows by 5 characters, and shown dimmed until the finished line's translation replaces it. Early translations of a verb-final language are often incomplete or wrong.
+- Tried and dropped: showing each decode minus its last 1 to 3 characters without waiting for agreement (first text 0.34 to 0.55 s, but 0.56 to 0.97 rewritten characters per final character); the Core ML provider (no faster, the int8 model runs on the CPU either way).
+- The floor is structural: the detector needs to hear speech, a syllable has to be spoken before it can be recognized, and two decodes must agree. A faster recognizer would shorten each step but not remove them.
 
 ## Translation
 

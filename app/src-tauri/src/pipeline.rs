@@ -25,6 +25,10 @@ const HISTORY: usize = 200;
 /// while the screen is locked; an exit waits for the pipeline no longer than this.
 const STOP_WAIT: Duration = Duration::from_secs(5);
 
+/// A line in progress is translated again each time it has grown by this many characters, so
+/// the meaning starts to show before the line ends.
+const EARLY_TRANSLATION: usize = 5;
+
 /// After this much audio that is all zeros, the OS is most likely withholding it.
 const SILENT: usize = 5 * SAMPLE_RATE;
 
@@ -241,8 +245,13 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
     status(app, Status::Loading(name));
     let analyzer =
         analyser(&pack).map_err(|e| format!("Could not load the language analyser: {e}"))?;
+    let mut speech_model = pack.speech_model;
+    // Each pass over a line costs about a third less with 8 threads than with 4; two cores
+    // are left for the player and the rest of the app.
+    speech_model.num_threads =
+        std::thread::available_parallelism().map_or(4, |n| (n.get() as i32 - 2).clamp(2, 8));
     let mut transcriber = Transcriber::new(Config {
-        model: pack.speech_model,
+        model: speech_model,
         vad_model: pack.vad_model,
     })
     .map_err(|e| format!("Could not load the speech model: {e}"))?;
@@ -268,6 +277,8 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
     let mut capture = None;
     // Zeros received since capture started, until the first sound.
     let mut zeros = Some(0);
+    // Characters of the line in progress when its translation was last asked for.
+    let mut translated = 0;
     while !stop.load(Ordering::Relaxed) {
         if control.listening.load(Ordering::Relaxed) != capture.is_some() {
             capture = match capture {
@@ -321,6 +332,16 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
                 is_final,
             };
             app.emit("caption", &caption)?;
+            let length = text.chars().count();
+            if !is_final && length >= translated + EARLY_TRANSLATION {
+                translated = length;
+                if let Some(tx) = &translations.tx {
+                    let _ = tx.send((text.clone(), caption.clone(), Instant::now()));
+                }
+            }
+            if is_final {
+                translated = 0;
+            }
             // An empty final only clears a partial that came to nothing.
             if is_final && !text.is_empty() {
                 let roman: Vec<&str> = caption
@@ -353,10 +374,25 @@ fn translate(
 ) -> Result<(), Box<dyn Error>> {
     let mut translator = translate::Llama::open(config)
         .map_err(|e| format!("Could not load the translation model: {e}"))?;
-    while let Ok(mut next) = rx.recv() {
-        next = rx.try_iter().last().unwrap_or(next);
-        let (text, mut caption, finished) = next;
+    let mut waiting = VecDeque::new();
+    loop {
+        if waiting.is_empty() {
+            let Ok(next) = rx.recv() else { break };
+            waiting.push_back(next);
+        }
+        waiting.extend(rx.try_iter());
+        // The newest finished line goes first and takes everything before it with it;
+        // without one, only the newest state of the line in progress is worth translating.
+        let skip = waiting
+            .iter()
+            .rposition(|(_, caption, _)| caption.is_final)
+            .unwrap_or(waiting.len() - 1);
+        let (text, mut caption, finished) = waiting.drain(..=skip).next_back().unwrap();
         let translation = translator.translate(&text, &[])?;
+        if !caption.is_final {
+            app.emit("provisional", (caption.line, translation))?;
+            continue;
+        }
         println!(
             "{} {translation} (+{:.2} s)\n",
             caption.line,
