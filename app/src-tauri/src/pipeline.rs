@@ -25,6 +25,9 @@ const HISTORY: usize = 200;
 /// while the screen is locked; an exit waits for the pipeline no longer than this.
 const STOP_WAIT: Duration = Duration::from_secs(5);
 
+/// Wait before trying again when capture fails to start.
+const CAPTURE_RETRY: Duration = Duration::from_secs(2);
+
 /// A line in progress is translated again each time it has grown by this many characters, so
 /// the meaning starts to show before the line ends.
 const EARLY_TRANSLATION: usize = 5;
@@ -286,12 +289,20 @@ fn run(source: Source, app: &AppHandle, stop: &AtomicBool) -> Result<(), Box<dyn
                 None => {
                     let tx = tx.clone();
                     zeros = Some(0);
-                    Some(
-                        Capture::start(move |chunk: &[f32]| {
-                            let _ = tx.send(chunk.to_vec());
-                        })
-                        .map_err(|e| format!("Could not capture system audio: {e}"))?,
-                    )
+                    match Capture::start(move |chunk: &[f32]| {
+                        let _ = tx.send(chunk.to_vec());
+                    }) {
+                        Ok(capture) => {
+                            report(app, None);
+                            Some(capture)
+                        }
+                        // Seen right after the app is replaced by an update; it passes.
+                        Err(e) => {
+                            report(app, Some(format!("Could not capture system audio: {e}")));
+                            std::thread::sleep(CAPTURE_RETRY);
+                            None
+                        }
+                    }
                 }
             };
         }
