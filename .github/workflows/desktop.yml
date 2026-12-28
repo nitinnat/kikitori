@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 60
     env:
       # the install scripts fetch this run's own build from the runner itself
-      KIKITORI_URL: http://127.0.0.1:8099
+      NOIVERB_URL: http://127.0.0.1:8099
     steps:
       - uses: actions/checkout@v7
       # Tauri's Linux prerequisites (https://v2.tauri.app/start/prerequisites/), and ALSA for cpal.
@@ -58,9 +58,9 @@ jobs:
           (cd dist && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 2
           if [ "$RUNNER_OS" = macOS ]; then
-            app="$HOME/Applications/Kikitori.app" data="$HOME/Library/Application Support/com.nitinnat.kikitori"
+            app="$HOME/Applications/Noiverb.app" data="$HOME/Library/Application Support/com.nitinnat.noiverb"
           else
-            app="$HOME/.local/opt/kikitori" data="$HOME/.local/share/com.nitinnat.kikitori"
+            app="$HOME/.local/opt/noiverb" data="$HOME/.local/share/com.nitinnat.noiverb"
           fi
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get install -y xvfb
@@ -68,10 +68,10 @@ jobs:
           fi
           mkdir -p "$data" && touch "$data/marker"
           sh dist/install.sh
-          sleep 5 && pgrep -x kikitori
+          sleep 5 && pgrep -x noiverb
           sh dist/install.sh
           # the update quit the copy that was open
-          sleep 5 && [ $(pgrep -x kikitori | wc -l) -eq 1 ]
+          sleep 5 && [ $(pgrep -x noiverb | wc -l) -eq 1 ]
           [ -d "$app" ]
           if xattr -r "$app" 2>/dev/null | grep -q quarantine; then exit 1; fi
           sh dist/install.sh --uninstall
@@ -88,28 +88,28 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $web = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', 'dist' -PassThru -WindowStyle Hidden
           Start-Sleep 2
-          $app = "$env:LOCALAPPDATA\Kikitori"
-          $data = "$env:APPDATA\com.nitinnat.kikitori"
+          $app = "$env:LOCALAPPDATA\Noiverb"
+          $data = "$env:APPDATA\com.nitinnat.noiverb"
           $script = Get-Content dist\install.ps1 -Raw
           New-Item -ItemType Directory -Force $data | Out-Null
           Set-Content "$data\marker" ''
           Invoke-Expression $script
           Start-Sleep 3
           Invoke-Expression $script
-          if (-not (Test-Path "$app\kikitori.exe")) { throw 'install.ps1 did not install the app' }
-          Write-Host "running: $((Get-Process kikitori -ErrorAction SilentlyContinue).Path)"
+          if (-not (Test-Path "$app\noiverb.exe")) { throw 'install.ps1 did not install the app' }
+          Write-Host "running: $((Get-Process noiverb -ErrorAction SilentlyContinue).Path)"
           $marked = Get-ChildItem $app -Recurse -File | Where-Object { Get-Item $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }
           if ($marked) { throw "$($marked.Count) installed files carry Zone.Identifier" }
-          Write-Host "Start menu: $((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Kikitori*.lnk).FullName)"
+          Write-Host "Start menu: $((Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter Noiverb*.lnk).FullName)"
           & ([scriptblock]::Create($script)) -Uninstall
-          if ((Test-Path "$app\kikitori.exe") -or -not (Test-Path "$data\marker")) { throw 'the uninstall left the app or took the data' }
+          if ((Test-Path "$app\noiverb.exe") -or -not (Test-Path "$data\marker")) { throw 'the uninstall left the app or took the data' }
           Invoke-Expression $script
           & ([scriptblock]::Create($script)) -Uninstall -DeleteData
-          if ((Test-Path "$app\kikitori.exe") -or (Test-Path $data)) { throw 'the uninstall left the app or the data' }
+          if ((Test-Path "$app\noiverb.exe") -or (Test-Path $data)) { throw 'the uninstall left the app or the data' }
           Stop-Process $web
       - uses: actions/upload-artifact@v7
         with:
-          name: kikitori-${{ matrix.name }}
+          name: noiverb-${{ matrix.name }}
           path: dist/
           retention-days: 14
           compression-level: 0

@@ -43,10 +43,10 @@ jobs:
           done
           cd release
           for end in _aarch64.dmg _x64.dmg _x64-setup.exe _amd64.AppImage _amd64.deb; do
-            ls "Kikitori_${TAG#v}$end"
+            ls "Noiverb_${TAG#v}$end"
           done
           sha256sum -c SHA256SUMS
           [ "$(wc -l < SHA256SUMS)" = "$(ls | grep -cvE '^(SHA256SUMS|install\..*)$')" ]
           ls -l
       - name: Draft the release
-        run: gh release create "$TAG" --draft --target "$SHA" --title "Kikitori ${TAG#v}" --generate-notes release/*
+        run: gh release create "$TAG" --draft --target "$SHA" --title "Noiverb ${TAG#v}" --generate-notes release/*

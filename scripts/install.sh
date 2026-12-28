@@ -1,35 +1,35 @@
 #!/bin/sh
-# Installs or updates Kikitori on a Mac or Linux, for this user only:   curl -fsSL <address of this file> | sh
+# Installs or updates Noiverb on a Mac or Linux, for this user only:   curl -fsSL <address of this file> | sh
 # Removes it and keeps your data and language packs:                    curl -fsSL <address of this file> | sh -s -- --uninstall
-# Add --delete-data to remove them too. KIKITORI_URL names another place holding SHA256SUMS and the app; the desktop
+# Add --delete-data to remove them too. NOIVERB_URL names another place holding SHA256SUMS and the app; the desktop
 # workflow writes the default, its own repository's releases, into the copy it uploads.
 set -eu
 
-url=${KIKITORI_URL:-@RELEASES@}
-id=com.nitinnat.kikitori
+url=${NOIVERB_URL:-@RELEASES@}
+id=com.nitinnat.noiverb
 case "$(uname -s)" in
   Darwin)
     system=mac
-    app="$HOME/Applications/Kikitori.app"
+    app="$HOME/Applications/Noiverb.app"
     data="$HOME/Library/Application Support/$id"
     # the webview's storage
     more="$HOME/Library/Caches/$id
 $HOME/Library/WebKit/$id"
-    other=/Applications/Kikitori.app
+    other=/Applications/Noiverb.app
     ;;
   *)
     system=linux
-    app="$HOME/.local/opt/kikitori"
+    app="$HOME/.local/opt/noiverb"
     data="${XDG_DATA_HOME:-$HOME/.local/share}/$id"
     more="${XDG_CONFIG_HOME:-$HOME/.config}/$id
 ${XDG_CACHE_HOME:-$HOME/.cache}/$id"
-    other=/usr/bin/kikitori
-    entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/kikitori.desktop"
+    other=/usr/bin/noiverb
+    entry="${XDG_DATA_HOME:-$HOME/.local/share}/applications/noiverb.desktop"
     ;;
 esac
 
 fail() {
-  echo "Kikitori: $1" >&2
+  echo "Noiverb: $1" >&2
   exit 1
 }
 
@@ -58,7 +58,7 @@ quit_app() {
 uninstall() {
   quit_app
   # a copy installed elsewhere (a .deb, or one dragged to /Applications) uses the same data
-  if [ "${1:-}" = --delete-data ] && pgrep -x kikitori >/dev/null; then
+  if [ "${1:-}" = --delete-data ] && pgrep -x noiverb >/dev/null; then
     fail 'another copy of the app is open. Quit it, then run this again. Nothing was removed.'
   fi
   rm -rf "$app"
@@ -66,9 +66,9 @@ uninstall() {
   if [ "${1:-}" = --delete-data ]; then
     rm -rf "$data"
     echo "$more" | while IFS= read -r dir; do rm -rf "$dir"; done
-    echo 'Kikitori, its settings and its language packs are removed.'
+    echo 'Noiverb, its settings and its language packs are removed.'
   else
-    echo "Kikitori is removed. Your settings and language packs are kept; --delete-data removes them."
+    echo "Noiverb is removed. Your settings and language packs are kept; --delete-data removes them."
   fi
   [ ! -e "$other" ] || echo "Another copy is still installed in $other."
 }
@@ -87,7 +87,7 @@ wanted() {
 
 unpack_mac() {
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$temp/disk" "$temp/$file"
-  ditto "$temp/disk/Kikitori.app" "$app.new"
+  ditto "$temp/disk/Noiverb.app" "$app.new"
   hdiutil detach -quiet "$temp/disk"
 }
 
@@ -103,7 +103,7 @@ menu_entry() {
   cat > "$entry" <<END
 [Desktop Entry]
 Type=Application
-Name=Kikitori
+Name=Noiverb
 Comment=Live captions for language learners
 Exec="$app/AppRun"
 Icon=$app/.DirIcon
@@ -115,10 +115,10 @@ install() {
   name=$(wanted)
   mkdir -p "$(dirname "$app")"
   # beside the app: /tmp may not allow programs to run
-  temp=$(mktemp -d "$(dirname "$app")/.kikitori.XXXXXX")
+  temp=$(mktemp -d "$(dirname "$app")/.noiverb.XXXXXX")
   trap 'rm -rf "$temp" "$app.new"' EXIT
   curl -fsSL "$url/SHA256SUMS" -o "$temp/SHA256SUMS" || fail "no release found at $url"
-  sum=$(grep -E "^[0-9a-f]{64}  Kikitori_[0-9A-Za-z.-]+$name\$" "$temp/SHA256SUMS" | head -n 1)
+  sum=$(grep -E "^[0-9a-f]{64}  Noiverb_[0-9A-Za-z.-]+$name\$" "$temp/SHA256SUMS" | head -n 1)
   file=${sum#*  }
   [ -n "$file" ] || fail 'that release has no app for this computer.'
   echo "Downloading $file"
@@ -137,7 +137,7 @@ install() {
     menu_entry
     [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || nohup "$app/AppRun" >/dev/null 2>&1 &
   fi
-  echo "Kikitori is in $(dirname "$app") and is opening. Run this again to update it."
+  echo "Noiverb is in $(dirname "$app") and is opening. Run this again to update it."
 }
 
 main() {

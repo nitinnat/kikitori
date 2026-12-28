@@ -1,13 +1,13 @@
 <p align="center"><img src="app/src-tauri/icons/icon.svg" width="112" alt=""></p>
 
-<h1 align="center">Kikitori</h1>
+<h1 align="center">Noiverb</h1>
 
 <p align="center"><strong>Live captions for learning a language from whatever your computer is playing: every line in its own script, with how to read it, how to say it in Latin letters, and what it means. No subtitles needed, and it runs offline on your own computer.</strong></p>
 
 <p align="center">Japanese is available today, with furigana, romaji and English.</p>
 
 <p align="center">
-  <a href="https://github.com/nitinnat/kikitori/releases/latest"><img src="https://img.shields.io/github/v/release/nitinnat/kikitori" alt="Latest release"></a>
+  <a href="https://github.com/nitinnat/noiverb/releases/latest"><img src="https://img.shields.io/github/v/release/nitinnat/noiverb" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey" alt="macOS, Windows, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-blue" alt="Licence: Apache-2.0"></a>
 </p>
@@ -28,24 +28,24 @@ https://github.com/user-attachments/assets/986fd884-c5a3-461a-b6a2-51c32d8e6b7f
 **Mac or Linux:** open Terminal, paste this line and press Enter.
 
 ```sh
-curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/nitinnat/noiverb/releases/latest/download/install.sh | sh
 ```
 
 **Windows:** open PowerShell from the Start menu, paste this line and press Enter.
 
 ```powershell
-irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1 | iex
+irm https://github.com/nitinnat/noiverb/releases/latest/download/install.ps1 | iex
 ```
 
 It installs for you alone, with no administrator password, and opens the app. On first run the app offers to download a language. Japanese (with English translations) is the one available so far: a 2.6 GB download that takes 3.0 GB on disk. After that it needs no internet connection.
 
-Runs on macOS 14.2 or later (Apple silicon or Intel), 64-bit Windows, and 64-bit Linux with PulseAudio or PipeWire. The Mac version is the one in real use; the Windows and Linux versions are new and have not been tried on a real machine yet. The app is not signed with a paid Apple or Microsoft certificate; [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download a file from the [releases page](https://github.com/nitinnat/kikitori/releases/latest) instead.
+Runs on macOS 14.2 or later (Apple silicon or Intel), 64-bit Windows, and 64-bit Linux with PulseAudio or PipeWire. The Mac version is the one in real use; the Windows and Linux versions are new and have not been tried on a real machine yet. The app is not signed with a paid Apple or Microsoft certificate; [docs/install.md](docs/install.md) explains why the one-line installers don't trigger warnings, and what to do if you download a file from the [releases page](https://github.com/nitinnat/noiverb/releases/latest) instead.
 
 ## Why not just turn on subtitles?
 
-Subtitles are made for watching: they give you the meaning in your own language, or the original text with no help reading it. Kikitori is made for learning to read and say the language while you watch.
+Subtitles are made for watching: they give you the meaning in your own language, or the original text with no help reading it. Noiverb is made for learning to read and say the language while you watch.
 
-| | A video's own subtitles | Kikitori |
+| | A video's own subtitles | Noiverb |
 |---|---|---|
 | What you see | Usually one track at a time: the original language or a translation | The line as it is written, the reading above the hard characters, the romanization, and the translation, together for the same line |
 | Where it works | Videos that come with subtitles | Anything your computer plays, in any app: videos with no subtitles in the language spoken, live streams, a browser, a media player |
@@ -63,7 +63,7 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
       <strong>Script, reading, meaning.</strong> Each line as it is written, with the reading above the hard characters, then the romanization, then the translation. For Japanese that is furigana above the kanji, romaji, and English. The translation starts to appear, dimmed, while the line is still being spoken.
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/any-video.jpg" alt="A browser playing a video with a Kikitori caption below it">
+      <img src="docs/screenshots/any-video.jpg" alt="A browser playing a video with a Noiverb caption below it">
       <strong>Any app, no subtitles needed.</strong> It hears what the computer plays, so it works with a browser, a media player or a call, windowed or full screen. Clicks pass through the caption to the video underneath.
     </td>
     <td width="33%" valign="top">
@@ -77,7 +77,7 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
       <strong>Controls in the menu bar.</strong> Turn captions on and off from the menu or the keyboard, hide any of the three rows, change the text size, and move or resize the caption.
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/permission.jpg" alt="The macOS prompt asking to let Kikitori record system audio">
+      <img src="docs/screenshots/permission.jpg" alt="The macOS prompt asking to let Noiverb record system audio">
       <strong>Private.</strong> It listens to the computer's sound output, never the microphone. Turning captions off stops the listening.
     </td>
     <td width="33%" valign="top">
@@ -89,11 +89,11 @@ Everything runs on your computer, with no account. No audio or text is sent anyw
 
 ## Using it
 
-Kikitori lives in the menu bar on a Mac, with no Dock icon, and in the system tray on Windows and Linux.
+Noiverb lives in the menu bar on a Mac, with no Dock icon, and in the system tray on Windows and Linux.
 
 1. **Start it** from Applications, the Start menu or your app launcher. The first time, choose **Download** in the Languages window and wait for the language to download. On a Mac, choose **Allow** when it asks to record system audio.
 2. **Play something** in that language, in any app. Captions appear at the bottom of the screen while there is speech.
-3. **Use the menu** (the Kikitori icon in the menu bar or tray):
+3. **Use the menu** (the Noiverb icon in the menu bar or tray):
    - **Captions** turns captions on and off. The keyboard shortcut is Cmd+Option+Shift+C on a Mac and Ctrl+Alt+Shift+C on Windows and Linux, and works from any app.
    - **Readings**, **Romanization** and **Translation** show or hide the readings above the script, the romanization and the translation.
    - **Text size**: Small, Medium, Large or Extra large.
@@ -110,20 +110,20 @@ Kikitori lives in the menu bar on a Mac, with no Dock icon, and in the system tr
 **Removing it:**
 
 ```sh
-curl -fsSL https://github.com/nitinnat/kikitori/releases/latest/download/install.sh | sh -s -- --uninstall
+curl -fsSL https://github.com/nitinnat/noiverb/releases/latest/download/install.sh | sh -s -- --uninstall
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://github.com/nitinnat/kikitori/releases/latest/download/install.ps1))) -Uninstall
+& ([scriptblock]::Create((irm https://github.com/nitinnat/noiverb/releases/latest/download/install.ps1))) -Uninstall
 ```
 
 This keeps your settings and language packs in case you come back. Add `--delete-data` (Mac and Linux) or `-DeleteData` (Windows) to the end to remove them too.
 
 ## Troubleshooting
 
-- **macOS asks to record system audio.** Choose Allow; Kikitori needs the sound your computer plays to make captions. macOS may ask again after an update.
-- **"Nothing has been heard yet."** The app has received only silence. If something is playing, macOS is probably withholding the sound: open System Settings, Privacy & Security, Screen & System Audio Recording, allow Kikitori, then quit and reopen it. On Windows and Linux, check that the app may record system audio.
-- **Captions appear for other sounds.** Kikitori hears everything the computer plays, including other tabs, music, calls and notification sounds. Pause the other sound, or turn **Captions** off when you are not watching.
+- **macOS asks to record system audio.** Choose Allow; Noiverb needs the sound your computer plays to make captions. macOS may ask again after an update.
+- **"Nothing has been heard yet."** The app has received only silence. If something is playing, macOS is probably withholding the sound: open System Settings, Privacy & Security, Screen & System Audio Recording, allow Noiverb, then quit and reopen it. On Windows and Linux, check that the app may record system audio.
+- **Captions appear for other sounds.** Noiverb hears everything the computer plays, including other tabs, music, calls and notification sounds. Pause the other sound, or turn **Captions** off when you are not watching.
 - **"No language is installed yet."** Choose **Languages...** in the menu and download one.
 - **The download stopped.** Choose **Resume download** or **Try again** in the Languages window; it continues where it stopped, also after quitting.
 - **Nothing shows during songs or loud music.** Speech under music or sound effects is often missed, and song lyrics come out garbled.
@@ -149,4 +149,4 @@ All of it runs on your computer. To build it from source, see [docs/install.md](
 
 Apache-2.0. See [LICENSE](LICENSE). The speech, dictionary and translation models are downloaded separately and carry their own licences, which the app lists in its Languages window.
 
-The demo plays "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. The subtitles inside that video are its creator's; the dark box below it is Kikitori.
+The demo plays "Japanese daily life / Japanese listening practice through a day" by [peko peko vlog](https://www.youtube.com/watch?v=snA_bEKQxYQ), used under CC BY. The subtitles inside that video are its creator's; the dark box below it is Noiverb.
